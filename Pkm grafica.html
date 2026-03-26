@@ -1,0 +1,3093 @@
+<!DOCTYPE html>
+<html class="light" lang="pt-br">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title id="page-brand-title">Pkm Gráfica - Dashboard</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons+Outlined" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0" rel="stylesheet"/>
+<script id="tailwind-config">
+  tailwind.config = {
+    darkMode: "class",
+    theme: {
+      extend: {
+        colors: {
+          "error": "#ba1a1a","on-error-container": "#93000a","tertiary-fixed-dim": "#ffb690",
+          "tertiary-fixed": "#ffdbca","on-secondary-container": "#4e6874","on-primary-fixed-variant": "#00458f",
+          "on-error": "#ffffff","inverse-primary": "#abc7ff","surface-tint": "#255dad",
+          "secondary": "#48626e","on-surface-variant": "#43474f","tertiary-container": "#592300",
+          "surface-container-low": "#f2f4f6","surface-container": "#eceef0","primary-fixed": "#d7e2ff",
+          "background": "#f8f9fb","on-tertiary-fixed": "#341100","tertiary": "#381300",
+          "error-container": "#ffdad6","on-tertiary-fixed-variant": "#723610","on-primary-container": "#6b9bef",
+          "surface-variant": "#e0e3e5","on-secondary-fixed": "#021f29","on-surface": "#191c1e",
+          "primary": "#001d44","on-primary": "#ffffff","outline": "#737780","secondary-container": "#cbe7f5",
+          "on-secondary": "#ffffff","outline-variant": "#c3c6d1","surface": "#f8f9fb",
+          "on-tertiary-container": "#d8885c","on-tertiary": "#ffffff","secondary-fixed": "#cbe7f5",
+          "surface-dim": "#d8dadc","inverse-on-surface": "#eff1f3","primary-fixed-dim": "#abc7ff",
+          "on-background": "#191c1e","surface-container-lowest": "#ffffff","secondary-fixed-dim": "#afcbd8",
+          "inverse-surface": "#2d3133","primary-container": "#00326b","on-secondary-fixed-variant": "#304a55",
+          "surface-container-high": "#e6e8ea","surface-container-highest": "#e0e3e5",
+          "surface-bright": "#f8f9fb","on-primary-fixed": "#001b3f"
+        },
+        fontFamily: { "headline": ["Manrope"], "body": ["Inter"], "label": ["Inter"] },
+        borderRadius: {"DEFAULT": "0.125rem","lg": "0.25rem","xl": "0.5rem","full": "0.75rem"},
+      },
+    },
+  }
+</script>
+<style>
+  .material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+  body { font-family: 'Inter', sans-serif; }
+  h1,h2,h3,.font-manrope { font-family: 'Manrope', sans-serif; }
+
+  #modal-overlay { transition: opacity 0.2s ease; }
+  #modal-overlay.hidden { display: none; }
+
+  #toast { transition: opacity 0.3s ease, transform 0.3s ease; }
+  #toast.toast-hidden { opacity: 0; transform: translateY(1rem); pointer-events: none; }
+
+  #filter-panel { transition: max-height 0.3s ease, opacity 0.3s ease; overflow: hidden; }
+  #filter-panel.closed { max-height: 0; opacity: 0; }
+  #filter-panel.open { max-height: 200px; opacity: 1; }
+
+  .nav-link { transition: all 0.15s ease; border-radius: 0.5rem; display: flex; align-items: center; }
+  .nav-link.active {
+    background: white; color: #001d44 !important;
+    border-right: 4px solid #001d44; font-weight: 700;
+    transform: translateX(4px); border-radius: 0.25rem 0 0 0.25rem;
+  }
+  .nav-link.active span { color: #001d44 !important; }
+
+  .spinner {
+    border: 2px solid #e0e3e5; border-top-color: #001d44;
+    border-radius: 50%; width: 16px; height: 16px;
+    animation: spin 0.7s linear infinite; display: inline-block;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Login */
+  #login-screen { transition: opacity 0.3s ease; }
+  #login-screen.fade-out { opacity: 0; pointer-events: none; }
+  .login-card { animation: slideUp 0.4s cubic-bezier(0.16,1,0.3,1) both; }
+  @keyframes slideUp { from { opacity:0; transform:translateY(24px); } to { opacity:1; transform:translateY(0); } }
+  .role-btn { transition: all 0.2s ease; }
+  .role-btn.selected { border-color: #255dad; background: #f0f4ff; }
+  .role-btn.selected .role-check { opacity: 1; }
+  .role-check { opacity: 0; transition: opacity 0.15s; }
+  #app-shell { display: none; }
+  #app-shell.visible { display: flex; }
+
+  .kanban-col.drag-over { border-style: solid; border-color: #255dad; background: #f0f4ff; }
+  .kanban-card { cursor: grab; transition: transform 0.15s, box-shadow 0.15s; }
+  .kanban-card:active { cursor: grabbing; }
+  .kanban-card.dragging { opacity: 0.4; transform: scale(0.97); }
+
+  .skeleton {
+    background: linear-gradient(90deg, #eceef0 25%, #f2f4f6 50%, #eceef0 75%);
+    background-size: 200% 100%; animation: shimmer 1.2s infinite; border-radius: 4px;
+  }
+  @keyframes shimmer { 0% { background-position: 200% 0; } 100% { background-position: -200% 0; } }
+
+  /* ── Modo Balcão ── */
+  body.balcao-mode .lucro-hide { display: none !important; }
+  body.balcao-mode #btn-balcao {
+    background: #166534; color: white; border-color: #166534;
+  }
+  body.balcao-mode #btn-balcao .balcao-label::before { content: 'Sair do '; }
+
+  /* ── Role badge ── */
+  #role-badge-admin  { background: linear-gradient(135deg,#001d44,#255dad); }
+  #role-badge-func   { background: linear-gradient(135deg,#065f46,#059669); }
+
+  /* ── WhatsApp button ── */
+  .btn-whatsapp {
+    background: #25D366; color: #fff; border: none;
+    transition: background .15s, transform .1s;
+  }
+  .btn-whatsapp:hover  { background: #1ebe5b; }
+  .btn-whatsapp:active { transform: scale(.97); }
+</style>
+</head>
+<body class="bg-background text-on-surface flex min-h-screen">
+
+<!-- ── LOGIN SCREEN ── -->
+<div id="login-screen" class="fixed inset-0 z-[100] flex items-center justify-center bg-gradient-to-br from-slate-900 via-primary to-slate-800 p-4">
+  <div class="absolute inset-0 overflow-hidden pointer-events-none">
+    <div class="absolute -top-40 -right-40 w-96 h-96 bg-white/5 rounded-full blur-3xl"></div>
+    <div class="absolute -bottom-40 -left-40 w-96 h-96 bg-white/5 rounded-full blur-3xl"></div>
+    <div class="absolute top-1/2 left-1/4 w-64 h-64 bg-blue-400/10 rounded-full blur-2xl"></div>
+  </div>
+  <div class="login-card relative w-full max-w-sm">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-xl mb-4">
+        <span id="login-logo-text" class="font-black text-xl text-primary font-manrope">PKM</span>
+      </div>
+      <h1 id="login-brand-name" class="font-manrope font-black text-3xl text-white tracking-tight">Pkm Gráfica</h1>
+      <p class="text-white/60 text-sm mt-1">Painel de Controle — Acesso Restrito</p>
+    </div>
+    <div class="bg-white rounded-2xl shadow-2xl overflow-hidden">
+      <div class="px-8 pt-8 pb-6 space-y-4">
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1.5">Email</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+              <span class="material-symbols-outlined text-sm">mail</span>
+            </span>
+            <input id="login-email" type="email" placeholder="o.teu@email.com" autocomplete="email"
+              class="w-full pl-10 pr-4 py-2.5 border border-outline-variant rounded-xl text-sm focus:ring-2 focus:ring-primary focus:outline-none bg-surface-container-lowest"/>
+          </div>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1.5">Palavra-passe</label>
+          <div class="relative">
+            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-slate-400 pointer-events-none">
+              <span class="material-symbols-outlined text-sm">lock</span>
+            </span>
+            <input id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password"
+              class="w-full pl-10 pr-10 py-2.5 border border-outline-variant rounded-xl text-sm focus:ring-2 focus:ring-primary focus:outline-none bg-surface-container-lowest"/>
+            <button type="button" id="toggle-pass" class="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-400 hover:text-slate-600 transition-colors">
+              <span id="toggle-pass-icon" class="material-symbols-outlined text-sm">visibility</span>
+            </button>
+          </div>
+        </div>
+        <div id="login-error" style="display:none" class="items-center gap-2 text-xs text-red-700 bg-red-50 border border-red-200 rounded-xl px-3 py-2.5">
+          <span class="material-symbols-outlined text-sm flex-shrink-0">error</span>
+          <span id="login-error-msg">Credenciais inválidas.</span>
+        </div>
+        <button id="btn-login"
+          class="w-full py-3 bg-primary text-on-primary font-manrope font-bold rounded-xl text-sm hover:opacity-90 active:scale-[0.98] transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2">
+          <span class="material-symbols-outlined text-sm">login</span>
+          Entrar
+        </button>
+      </div>
+      <div class="border-t border-outline-variant/20 px-8 py-4 bg-surface-container-low/50 flex items-center justify-center gap-1.5">
+        <span class="material-symbols-outlined text-xs text-slate-400">shield</span>
+        <p class="text-xs text-on-surface-variant">Autenticação segura via Supabase Auth</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── APP SHELL (hidden until login) ── -->
+<div id="app-shell" class="flex min-h-screen w-full">
+
+<!-- ── SIDEBAR ── -->
+<aside class="fixed left-0 top-0 h-screen w-64 z-50 bg-slate-100 flex flex-col py-6">
+  <div class="px-6 mb-8">
+    <h1 id="sidebar-brand-name" class="font-manrope font-black text-xl text-blue-900">Pkm Gráfica</h1>
+    <p class="font-inter text-xs uppercase tracking-wider text-slate-500 mt-1">Painel de Controle</p>
+    <div id="session-badge" class="mt-3 flex items-center gap-2 bg-white/70 rounded-lg px-3 py-2">
+      <span id="session-icon" class="material-symbols-outlined text-sm text-primary">admin_panel_settings</span>
+      <div>
+        <p id="session-role" class="text-xs font-bold text-on-surface leading-tight">Administrador</p>
+        <p id="session-user" class="text-xs text-slate-400 leading-tight">admin</p>
+      </div>
+    </div>
+  </div>
+  <div class="px-4 mb-6" id="btn-novo-wrap">
+    <button id="btn-novo-orcamento" class="w-full py-3 px-4 bg-primary text-on-primary font-manrope font-semibold rounded-lg flex items-center justify-center gap-2 shadow-sm hover:opacity-90 transition-all active:scale-95">
+      <span class="material-symbols-outlined text-sm">add</span>
+      Novo Orçamento
+    </button>
+  </div>  <nav class="flex-1 px-3 space-y-1">
+    <a href="#" data-section="dashboard" class="nav-link active flex items-center gap-3 px-4 py-3">
+      <span class="material-symbols-outlined">dashboard</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Dashboard</span>
+    </a>
+    <a href="#" data-section="producao" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
+      <span class="material-symbols-outlined">precision_manufacturing</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Produção</span>
+    </a>
+    <a href="#" data-section="estoque" data-admin="true" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
+      <span class="material-symbols-outlined">inventory_2</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Estoque</span>
+    </a>
+    <a href="#" data-section="financeiro" data-admin="true" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
+      <span class="material-symbols-outlined">account_balance_wallet</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Financeiro</span>
+    </a>
+    <a href="#" data-section="relatorios" data-admin="true" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
+      <span class="material-symbols-outlined">analytics</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Relatórios</span>
+    </a>
+  </nav>
+  <div class="px-3 mt-auto border-t border-slate-200/50 pt-4">
+    <a href="/cdn-cgi/l/email-protection#ee9d9b9e819c9a8bae9e8583899c8f88878d8fc08d8183c08c9c" class="flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-200/50 nav-link">
+      <span class="material-symbols-outlined">help_outline</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Suporte</span>
+    </a>
+    <a href="#" id="btn-logout" class="flex items-center gap-3 px-4 py-3 text-slate-600 hover:bg-slate-200/50 nav-link">
+      <span class="material-symbols-outlined">logout</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Sair</span>
+    </a>
+  </div>
+</aside>
+
+<!-- ── MAIN ── -->
+<main class="ml-64 flex-1 flex flex-col min-h-screen">
+
+  <!-- Top Bar -->
+  <header class="w-full h-16 sticky top-0 z-40 bg-white border-b border-slate-200/50 shadow-sm flex items-center justify-between px-8">
+    <h2 class="font-manrope font-bold text-lg text-blue-900" id="page-title">Dashboard de Vendas</h2>
+    <div class="flex items-center gap-6">
+      <div class="relative">
+        <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+          <span class="material-symbols-outlined text-sm">search</span>
+        </span>
+        <input id="search-input" class="pl-10 pr-4 py-1.5 bg-surface-container-low border-none rounded-lg text-sm focus:ring-2 focus:ring-primary focus:bg-white transition-all w-64" placeholder="Buscar pedido..." type="text"/>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Modo Balcão — só visível para admin -->
+        <button id="btn-balcao" data-admin="true"
+          class="hidden items-center gap-2 px-3 py-1.5 border border-outline-variant rounded-lg text-xs font-semibold text-slate-600 hover:bg-surface-container-low transition-all">
+          <span class="material-symbols-outlined text-sm">storefront</span>
+          <span class="balcao-label">Modo Balcão</span>
+        </button>
+        <!-- Role badge -->
+        <div id="role-badge-admin" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg">
+          <span class="material-symbols-outlined text-white text-sm">admin_panel_settings</span>
+          <span class="text-white text-xs font-bold">Admin</span>
+        </div>
+        <div id="role-badge-func" class="hidden items-center gap-1.5 px-3 py-1.5 rounded-lg">
+          <span class="material-symbols-outlined text-white text-sm">badge</span>
+          <span class="text-white text-xs font-bold">Produção</span>
+        </div>
+        <button id="btn-notif" class="p-2 rounded-full hover:bg-slate-100 transition-colors text-slate-500">
+          <span class="material-symbols-outlined">notifications</span>
+        </button>
+        <button id="btn-settings" class="p-2 rounded-full hover:bg-slate-100 transition-colors text-slate-500">
+          <span class="material-symbols-outlined">settings</span>
+        </button>
+        <div class="ml-4 w-8 h-8 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-xs" id="header-avatar">PK</div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Content -->
+  <div class="p-10 space-y-10">
+
+  <div id="view-dashboard" class="p-10 space-y-10">
+    <!-- Stats — Admin: faturação | Funcionário: métricas operacionais -->
+    <section class="grid grid-cols-1 md:grid-cols-12 gap-6">
+
+      <!-- Card grande admin: Faturação Total -->
+      <div id="card-faturacao" class="md:col-span-5 bg-gradient-to-br from-primary to-primary-container p-8 rounded-xl shadow-lg relative overflow-hidden group lucro-hide">
+        <div class="relative z-10 flex flex-col justify-between h-full">
+          <div>
+            <span class="text-white/70 font-label text-sm uppercase tracking-widest">Faturação Total</span>
+            <div class="flex items-baseline gap-2 mt-2">
+              <h3 id="stat-total" class="text-white font-headline text-5xl font-extrabold tracking-tight">—</h3>
+            </div>
+          </div>
+          <div id="stat-trend" class="mt-8 flex items-center gap-2 text-white/80 text-sm">
+            <span class="material-symbols-outlined text-sm">bar_chart</span>
+            <span>A carregar...</span>
+          </div>
+        </div>
+        <div class="absolute -right-8 -bottom-8 w-48 h-48 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-700"></div>
+      </div>
+
+      <!-- Card grande funcionário: Pedidos em Produção -->
+      <div id="card-staff-producao" class="hidden md:col-span-5 bg-gradient-to-br from-emerald-700 to-emerald-500 p-8 rounded-xl shadow-lg relative overflow-hidden group">
+        <div class="relative z-10 flex flex-col justify-between h-full">
+          <div>
+            <span class="text-white/70 font-label text-sm uppercase tracking-widest">Pedidos em Produção</span>
+            <div class="flex items-baseline gap-2 mt-2">
+              <h3 id="stat-staff-producao" class="text-white font-headline text-5xl font-extrabold tracking-tight">—</h3>
+            </div>
+          </div>
+          <div class="mt-8 flex items-center gap-2 text-white/80 text-sm">
+            <span class="material-symbols-outlined text-sm">precision_manufacturing</span>
+            <span>Aprovados a aguardar conclusão</span>
+          </div>
+        </div>
+        <div class="absolute -right-8 -bottom-8 w-48 h-48 bg-white/5 rounded-full blur-3xl group-hover:bg-white/10 transition-all duration-700"></div>
+      </div>
+
+      <div class="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-6">
+        <div class="bg-surface-container-lowest p-6 rounded-xl shadow-sm border-l-4 border-tertiary">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-on-surface-variant font-label text-xs uppercase tracking-wider mb-1">Aguardando Aprovação</p>
+              <h4 id="stat-pending" class="text-on-surface font-headline text-3xl font-bold">—</h4>
+            </div>
+            <div class="p-3 bg-tertiary-fixed rounded-lg text-tertiary">
+              <span class="material-symbols-outlined">pending_actions</span>
+            </div>
+          </div>
+          <div class="mt-4 h-1.5 w-full bg-surface-container rounded-full overflow-hidden">
+            <div id="stat-pending-bar" class="h-full bg-tertiary transition-all duration-700" style="width:0%"></div>
+          </div>
+        </div>
+
+        <!-- Admin: Faturado Hoje -->
+        <div id="card-faturado-hoje" class="bg-surface-container-lowest p-6 rounded-xl shadow-sm border-l-4 border-secondary lucro-hide">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-on-surface-variant font-label text-xs uppercase tracking-wider mb-1">Faturado Hoje</p>
+              <h4 id="stat-today" class="text-on-surface font-headline text-3xl font-bold">—</h4>
+            </div>
+            <div class="p-3 bg-secondary-container rounded-lg text-on-secondary-fixed">
+              <span class="material-symbols-outlined">receipt_long</span>
+            </div>
+          </div>
+          <div class="mt-4 flex items-center justify-between text-xs text-on-surface-variant">
+            <span id="stat-today-count">—</span>
+            <button id="btn-ver-todos" class="font-bold text-primary hover:underline">Ver todos</button>
+          </div>
+        </div>
+
+        <!-- Funcionário: Total de Orçamentos -->
+        <div id="card-staff-total" class="hidden bg-surface-container-lowest p-6 rounded-xl shadow-sm border-l-4 border-blue-400">
+          <div class="flex justify-between items-start">
+            <div>
+              <p class="text-on-surface-variant font-label text-xs uppercase tracking-wider mb-1">Total de Orçamentos</p>
+              <h4 id="stat-staff-total" class="text-on-surface font-headline text-3xl font-bold">—</h4>
+            </div>
+            <div class="p-3 bg-blue-50 rounded-lg text-blue-600">
+              <span class="material-symbols-outlined">assignment</span>
+            </div>
+          </div>
+          <div class="mt-4 text-xs text-on-surface-variant">
+            <span id="stat-staff-total-sub">—</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Table -->
+    <section class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+      <div class="px-8 py-6 flex items-center justify-between bg-surface-container-high/30">
+        <div>
+          <h3 class="font-headline font-bold text-xl text-on-surface">Pedidos Recentes</h3>
+          <p class="text-on-surface-variant text-sm mt-0.5">Acompanhamento de orçamentos e produção em tempo real.</p>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-filtrar" class="px-4 py-2 bg-white border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">filter_list</span>Filtrar
+          </button>
+          <button id="btn-exportar" data-admin="true" class="px-4 py-2 bg-white border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">download</span>Exportar
+          </button>
+          <button id="btn-importar" data-admin="true" class="px-4 py-2 bg-white border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">upload_file</span>Importar CSV
+          </button>
+          <!-- Input file oculto — acionado pelo botão acima -->
+          <input id="csv-file-input" type="file" accept=".csv,text/csv" class="hidden"/>
+          <button id="btn-refresh" class="px-4 py-2 bg-white border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">refresh</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Filter panel -->
+      <div id="filter-panel" class="closed px-8 bg-surface-container-low/50 border-b border-outline-variant/20">
+        <div class="py-4 flex flex-wrap gap-4 items-end">
+          <div>
+            <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Status</label>
+            <select id="filter-status" class="text-sm border border-outline-variant rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-primary">
+              <option value="">Todos</option>
+              <option value="pending">Pending</option>
+              <option value="approved">Approved</option>
+              <option value="completed">Completed</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">De</label>
+            <input id="filter-date-from" type="date" class="text-sm border border-outline-variant rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-primary"/>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Até</label>
+            <input id="filter-date-to" type="date" class="text-sm border border-outline-variant rounded-lg px-3 py-1.5 bg-white focus:ring-2 focus:ring-primary"/>
+          </div>
+          <button id="btn-aplicar-filtro" class="px-4 py-1.5 bg-primary text-on-primary text-sm font-medium rounded-lg hover:opacity-90">Aplicar</button>
+          <button id="btn-limpar-filtro" class="px-4 py-1.5 border border-outline-variant text-sm font-medium rounded-lg hover:bg-surface-container-low">Limpar</button>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-surface-container-high">
+              <th class="px-8 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Cliente</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Material</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Medidas</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Qtd</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant th-preco">Preço Total</th>
+              <th class="px-8 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Status</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Origem</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="table-body" class="divide-y divide-outline-variant/15"></tbody>
+        </table>
+      </div>
+
+      <div class="px-8 py-4 border-t border-outline-variant/15 flex items-center justify-between">
+        <p class="text-xs text-on-surface-variant" id="pagination-info">A carregar...</p>
+        <div class="flex gap-1" id="pagination-controls"></div>
+      </div>
+    </section>
+
+  </div><!-- /view-dashboard -->
+  <!-- ── RELATÓRIOS VIEW ── -->
+  <div id="view-relatorios" class="hidden p-10 space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="font-headline font-bold text-xl text-on-surface">Relatórios</h3>
+        <p class="text-on-surface-variant text-sm mt-0.5">Análise de faturação e pedidos em tempo real.</p>
+      </div>
+      <button id="btn-fix-datas" class="px-4 py-2 bg-amber-50 border border-amber-300 text-amber-800 rounded-lg text-xs font-medium hover:bg-amber-100 transition-colors flex items-center gap-2">
+        <span class="material-symbols-outlined text-sm">build</span>
+        Corrigir datas antigas
+      </button>
+    </div>
+
+    <!-- 2 metric cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <div class="bg-surface-container-low rounded-xl p-6">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Faturação total</p>
+        <p id="rel-total" class="font-headline text-3xl font-bold text-on-surface">—</p>
+        <p id="rel-total-sub" class="text-xs text-on-surface-variant mt-1">A carregar...</p>
+      </div>
+      <div class="bg-surface-container-low rounded-xl p-6">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Pedidos este mês</p>
+        <p id="rel-pedidos" class="font-headline text-3xl font-bold text-on-surface">—</p>
+        <p id="rel-pedidos-sub" class="text-xs text-on-surface-variant mt-1">A carregar...</p>
+      </div>
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+      <!-- Faturação mensal -->
+      <div class="md:col-span-2 bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium mb-4">Faturação mensal (€)</p>
+        <div class="flex gap-4 mb-4 text-xs text-on-surface-variant">
+          <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#185FA5"></span>Este ano</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px;">
+          <canvas id="chartMensal"></canvas>
+        </div>
+      </div>
+
+      <!-- Donut estados -->
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium mb-4">Pedidos por estado</p>
+        <div class="flex flex-wrap gap-2 mb-4 text-xs text-on-surface-variant">
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#888780"></span>Pendente</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#185FA5"></span>Aprovado</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#1D9E75"></span>Aprov. e Pago</span>
+          <span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-sm inline-block" style="background:#3B6D11"></span>Finalizado</span>
+        </div>
+        <div style="position:relative;width:100%;height:220px;">
+          <canvas id="chartDona"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top materiais -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+      <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium mb-4">Top materiais mais vendidos (€)</p>
+      <div style="position:relative;width:100%;height:200px;">
+        <canvas id="chartMateriais"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── PRODUÇÃO KANBAN VIEW ── -->
+  <div id="view-producao" class="hidden p-10 space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="font-headline font-bold text-xl text-on-surface">Quadro de Produção</h3>
+        <p class="text-on-surface-variant text-sm mt-0.5">Arrasta os pedidos para <strong>Finalizado</strong> quando o trabalho estiver concluído.</p>
+      </div>
+      <button id="btn-refresh-kanban" class="px-4 py-2 bg-white border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors flex items-center gap-2">
+        <span class="material-symbols-outlined text-sm">refresh</span> Atualizar
+      </button>
+    </div>
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+
+      <!-- COLUNA: Trabalhos em Produção -->
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center gap-3 px-1">
+          <div class="w-3 h-3 rounded-full bg-blue-500"></div>
+          <h4 class="font-headline font-bold text-base text-on-surface">Trabalhos em Produção</h4>
+          <span id="count-producao" class="ml-auto text-xs font-bold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-full">0</span>
+        </div>
+        <div id="col-producao" data-target="producao"
+          class="kanban-col min-h-64 bg-blue-50/50 border-2 border-dashed border-blue-200 rounded-xl p-4 flex flex-col gap-3 transition-colors">
+        </div>
+      </div>
+
+      <!-- COLUNA: Finalizado -->
+      <div class="flex flex-col gap-3">
+        <div class="flex items-center gap-3 px-1">
+          <div class="w-3 h-3 rounded-full bg-green-500"></div>
+          <h4 class="font-headline font-bold text-base text-on-surface">Finalizado</h4>
+          <span id="count-finalizado" class="ml-auto text-xs font-bold bg-green-100 text-green-800 px-2.5 py-0.5 rounded-full">0</span>
+        </div>
+        <div id="col-finalizado" data-target="finalizado"
+          class="kanban-col min-h-64 bg-green-50/50 border-2 border-dashed border-green-200 rounded-xl p-4 flex flex-col gap-3 transition-colors">
+          <div class="text-center text-green-400 text-xs py-6 pointer-events-none" id="drop-hint">
+            <span class="material-symbols-outlined text-3xl block mb-1">move_to_inbox</span>
+            Arrasta aqui para finalizar
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ── ESTOQUE VIEW ── -->
+  <div id="view-estoque" class="hidden p-10 space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="font-headline font-bold text-xl text-on-surface">Gestão de Estoque</h3>
+        <p class="text-on-surface-variant text-sm mt-0.5">Materiais disponíveis e preços por m².</p>
+      </div>
+      <button id="btn-novo-material" data-admin="true" class="px-4 py-2 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center gap-2">
+        <span class="material-symbols-outlined text-sm">add</span> Novo Material
+      </button>
+    </div>
+
+    <!-- Stats estoque -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm border-l-4 border-primary">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Total de Materiais</p>
+        <p id="est-total" class="font-headline text-3xl font-bold text-on-surface">—</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm border-l-4 border-secondary">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Preço Médio / m²</p>
+        <p id="est-preco-medio" class="font-headline text-3xl font-bold text-on-surface">—</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm border-l-4 border-tertiary">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Material Mais Usado</p>
+        <p id="est-mais-usado" class="font-headline text-lg font-bold text-on-surface truncate">—</p>
+      </div>
+    </div>
+
+    <!-- Tabela materiais -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden">
+      <div class="px-8 py-5 bg-surface-container-high/30 flex items-center justify-between">
+        <p class="font-headline font-bold text-base text-on-surface">Lista de Materiais</p>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3 flex items-center text-slate-400">
+            <span class="material-symbols-outlined text-sm">search</span>
+          </span>
+          <input id="est-search" placeholder="Filtrar material..." class="pl-10 pr-4 py-1.5 bg-white border border-outline-variant rounded-lg text-sm focus:ring-2 focus:ring-primary w-56"/>
+        </div>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-surface-container-high">
+              <th class="px-8 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Material (ID)</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Nome Comercial</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Preço / m²</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Usado em Pedidos</th>
+              <th class="px-6 py-4 font-label text-xs uppercase tracking-widest text-on-surface-variant">Ações</th>
+            </tr>
+          </thead>
+          <tbody id="est-table-body" class="divide-y divide-outline-variant/15"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── FINANCEIRO VIEW ── -->
+  <div id="view-financeiro" class="hidden p-10 space-y-6">
+    <div>
+      <h3 class="font-headline font-bold text-xl text-on-surface">Painel Financeiro</h3>
+      <p class="text-on-surface-variant text-sm mt-0.5">Resumo de receitas, margens e tendências.</p>
+    </div>
+
+    <!-- KPI Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-gradient-to-br from-primary to-primary-container p-6 rounded-xl text-white shadow-lg">
+        <p class="text-white/70 text-xs uppercase tracking-widest mb-1">Receita Total</p>
+        <p id="fin-receita-total" class="font-headline text-3xl font-extrabold">—</p>
+        <p id="fin-receita-sub" class="text-white/60 text-xs mt-2">Todos os estados</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm border-l-4 border-emerald-500">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Receita Confirmada</p>
+        <p id="fin-confirmada" class="font-headline text-3xl font-bold text-emerald-600">—</p>
+        <p id="fin-confirmada-sub" class="text-on-surface-variant text-xs mt-2">Aprovado + Pago + Finalizado</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm border-l-4 border-amber-400">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Em Pipeline</p>
+        <p id="fin-pipeline" class="font-headline text-3xl font-bold text-amber-600">—</p>
+        <p id="fin-pipeline-sub" class="text-on-surface-variant text-xs mt-2">Pedidos pendentes</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-6 shadow-sm border-l-4 border-blue-500">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Ticket Médio</p>
+        <p id="fin-ticket" class="font-headline text-3xl font-bold text-blue-600">—</p>
+        <p id="fin-ticket-sub" class="text-on-surface-variant text-xs mt-2">Por orçamento</p>
+      </div>
+    </div>
+
+    <!-- Canal de Vendas: Balcão vs IA (admin only) -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+      <div class="flex items-center justify-between mb-5">
+        <div>
+          <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium">Canal de Vendas</p>
+          <p class="text-on-surface font-semibold text-sm mt-0.5">Balcão vs Telegram/IA</p>
+        </div>
+        <span class="text-xs text-on-surface-variant bg-surface-container px-3 py-1 rounded-full">por volume (€)</span>
+      </div>
+      <div class="grid grid-cols-2 gap-4 mb-5">
+        <div class="bg-blue-50 rounded-xl p-4 border border-blue-100">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-lg">🖥️</span>
+            <p class="text-xs font-semibold text-blue-800 uppercase tracking-wider">Balcão</p>
+          </div>
+          <p id="fin-canal-balcao-vol" class="font-headline text-2xl font-bold text-blue-700">—</p>
+          <p id="fin-canal-balcao-cnt" class="text-xs text-blue-600 mt-1">— pedidos</p>
+        </div>
+        <div class="bg-violet-50 rounded-xl p-4 border border-violet-100">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="text-lg">🤖</span>
+            <p class="text-xs font-semibold text-violet-800 uppercase tracking-wider">Telegram/IA</p>
+          </div>
+          <p id="fin-canal-ia-vol" class="font-headline text-2xl font-bold text-violet-700">—</p>
+          <p id="fin-canal-ia-cnt" class="text-xs text-violet-600 mt-1">— pedidos</p>
+        </div>
+      </div>
+      <!-- Barra de comparação visual -->
+      <div>
+        <div class="flex justify-between text-xs text-on-surface-variant mb-1">
+          <span>🖥️ Balcão</span>
+          <span id="fin-canal-pct" class="font-medium text-on-surface">—</span>
+          <span>Telegram/IA 🤖</span>
+        </div>
+        <div class="h-3 bg-violet-200 rounded-full overflow-hidden">
+          <div id="fin-canal-bar" class="h-full bg-blue-500 rounded-full transition-all duration-700" style="width:50%"></div>
+        </div>
+        <p id="fin-canal-outros" class="text-xs text-on-surface-variant mt-2 text-center hidden"></p>
+      </div>
+    </div>
+
+    <!-- Charts row -->
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <!-- Receita por mês (linha) -->
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+        <div class="flex items-center justify-between mb-4">
+          <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium">Receita Confirmada por Mês</p>
+          <select id="fin-ano-sel" class="text-xs border border-outline-variant rounded-lg px-2 py-1 bg-white focus:ring-2 focus:ring-primary"></select>
+        </div>
+        <div style="position:relative;width:100%;height:220px;">
+          <canvas id="chartFinLinha"></canvas>
+        </div>
+      </div>
+
+      <!-- Distribuição por status -->
+      <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium mb-4">Receita por Estado (%)</p>
+        <div style="position:relative;width:100%;height:220px;">
+          <canvas id="chartFinPizza"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabela top clientes -->
+    <div class="bg-surface-container-lowest rounded-xl shadow-sm border border-outline-variant/20 p-6">
+      <p class="text-on-surface-variant text-xs uppercase tracking-wider font-medium mb-4">Top 10 Clientes por Volume</p>
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead>
+            <tr class="border-b border-outline-variant/20">
+              <th class="pb-3 text-left font-label text-xs uppercase tracking-wider text-on-surface-variant">#</th>
+              <th class="pb-3 text-left font-label text-xs uppercase tracking-wider text-on-surface-variant">Cliente</th>
+              <th class="pb-3 text-right font-label text-xs uppercase tracking-wider text-on-surface-variant">Pedidos</th>
+              <th class="pb-3 text-right font-label text-xs uppercase tracking-wider text-on-surface-variant">Volume Total</th>
+              <th class="pb-3 text-right font-label text-xs uppercase tracking-wider text-on-surface-variant">Ticket Médio</th>
+              <th class="pb-3 font-label text-xs uppercase tracking-wider text-on-surface-variant pl-4">Share</th>
+            </tr>
+          </thead>
+          <tbody id="fin-top-clientes" class="divide-y divide-outline-variant/10"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- ── /APP SHELL ── -->
+</div>
+
+<!-- ── MODAL ── -->
+<div id="modal-overlay" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+    <div class="px-8 py-6 border-b border-outline-variant/20 flex items-center justify-between">
+      <h3 class="font-headline font-bold text-xl text-on-surface">Novo Orçamento</h3>
+      <button id="modal-close" class="p-2 rounded-full hover:bg-surface-container-low text-slate-500 transition-colors">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="px-8 py-6 space-y-4">
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Cliente *</label>
+        <input id="form-cliente" type="text" placeholder="Nome do cliente" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Telemóvel (WhatsApp)</label>
+        <div class="relative">
+          <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.107.549 4.09 1.512 5.815L.057 23.492a.75.75 0 00.918.968l5.85-1.497A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.907 0-3.693-.497-5.243-1.367l-.374-.215-3.887.995.997-3.797-.235-.389A9.953 9.953 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+          </span>
+          <input id="form-telefone" type="tel" placeholder="9XXXXXXXX ou +351 9XX XXX XXX"
+            class="w-full pl-10 pr-4 py-2.5 border border-outline-variant rounded-lg text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+        </div>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Material *</label>
+        <select id="form-material" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none bg-white">
+          <option value="">A carregar materiais...</option>
+        </select>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Largura (cm) *</label>
+          <input id="form-largura" type="number" min="0" step="0.1" placeholder="ex: 50" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Altura (cm) *</label>
+          <input id="form-altura" type="number" min="0" step="0.1" placeholder="ex: 30" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Quantidade *</label>
+          <input id="form-qtd" type="number" min="1" placeholder="0" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+        </div>
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Status</label>
+          <select id="form-status" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none bg-white">
+            <option value="pending">Pendente</option>
+            <option value="approved">Aprovado</option>
+            <option value="paid">Aprovado e Pago</option>
+            <option value="completed">Finalizado</option>
+          </select>
+        </div>
+      </div>
+      <!-- Margem de lucro (admin only) + IVA (todos) -->
+      <div id="bloco-margem" class="grid grid-cols-2 gap-4">
+        <div>
+          <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Margem de lucro (%)</label>
+          <div class="flex items-center gap-2">
+            <input id="form-margem" type="number" min="0" max="100" step="1" value="40" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+            <span class="text-sm text-on-surface-variant font-medium">%</span>
+          </div>
+        </div>
+        <div class="flex items-end pb-2.5">
+          <label class="relative inline-flex items-center cursor-pointer gap-3">
+            <input type="checkbox" id="form-iva" class="sr-only peer">
+            <div class="w-10 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition-colors peer-focus:ring-2 peer-focus:ring-primary/30 flex-shrink-0"></div>
+            <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
+            <span class="text-sm text-on-surface-variant ml-11">IVA <span class="font-medium text-on-surface">23%</span></span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Toggle IVA autónomo — visível para funcionário (bloco-margem fica oculto) -->
+      <div id="bloco-iva-standalone" class="hidden flex items-center gap-3 py-1">
+        <label class="relative inline-flex items-center cursor-pointer gap-3">
+          <input type="checkbox" id="form-iva-standalone" class="sr-only peer">
+          <div class="w-10 h-5 bg-slate-200 peer-checked:bg-primary rounded-full transition-colors peer-focus:ring-2 peer-focus:ring-primary/30 flex-shrink-0"></div>
+          <div class="absolute left-0.5 top-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform peer-checked:translate-x-5"></div>
+          <span class="text-sm text-on-surface-variant ml-11">Aplicar <span class="font-medium text-on-surface">IVA 23%</span></span>
+        </label>
+      </div>
+
+      <!-- Desconto — visível para todos, limite 15% para funcionário -->
+      <div id="bloco-desconto">
+        <label id="label-desconto" class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">
+          Desconto (%)
+        </label>
+        <div class="flex items-center gap-2">
+          <input id="form-desconto" type="number" min="0" max="100" step="0.5" value="0"
+            placeholder="0"
+            class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+          <span class="text-sm text-on-surface-variant font-medium flex-shrink-0">%</span>
+        </div>
+        <p id="aviso-desconto" class="hidden text-xs text-amber-600 mt-1 flex items-center gap-1">
+          <span class="material-symbols-outlined text-sm">warning</span>
+          Desconto máximo permitido: 15%
+        </p>
+      </div>
+
+      <div id="preco-preview" class="hidden bg-blue-50 border border-blue-200 rounded-lg px-4 py-3 space-y-1">
+        <p id="preco-formula" class="text-xs text-slate-500 lucro-hide"></p>
+        <div id="preco-iva-detalhe" class="hidden text-xs text-slate-500 space-y-0.5">
+          <div id="linha-base-custo" class="flex justify-between lucro-hide"><span>Base s/ desc.:</span><span id="preco-base"></span></div>
+          <div id="linha-desconto-detalhe" class="hidden flex justify-between text-amber-700"><span id="label-desc-detalhe">Desconto:</span><span id="preco-desconto-valor"></span></div>
+          <div id="linha-lucro-admin" class="hidden flex justify-between lucro-hide text-emerald-700 font-medium"><span>Lucro real:</span><span id="preco-lucro-real"></span></div>
+          <div class="flex justify-between lucro-hide"><span>IVA 23%:</span><span id="preco-iva-valor"></span></div>
+        </div>
+        <div class="flex items-center justify-between pt-1 border-t border-blue-200">
+          <p id="label-total-preview" class="text-xs text-slate-500 uppercase tracking-wider">Total a Pagar</p>
+          <p id="preco-calculado" class="font-bold text-lg text-primary"></p>
+        </div>
+      </div>
+      <div>
+        <label id="label-preco-total" class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Preço Total (€) *</label>
+        <input id="form-preco" type="number" step="0.01" min="0" placeholder="0.00" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+        <p class="text-xs text-slate-400 mt-1">Calculado automaticamente ou insere manualmente</p>
+      </div>
+    </div>
+    <div class="px-8 py-5 border-t border-outline-variant/20 flex items-center justify-between gap-3">
+      <button id="btn-whatsapp-novo" onclick="enviarWhatsAppNovo()"
+        class="btn-whatsapp px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2 hidden">
+        <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.107.549 4.09 1.512 5.815L.057 23.492a.75.75 0 00.918.968l5.85-1.497A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.907 0-3.693-.497-5.243-1.367l-.374-.215-3.887.995.997-3.797-.235-.389A9.953 9.953 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+        Enviar Orçamento
+      </button>
+      <div class="flex gap-3 ml-auto">
+        <button id="modal-cancel" class="px-5 py-2.5 border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors">Cancelar</button>
+        <button id="modal-save" class="px-5 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm">save</span>Guardar
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL DETALHE ORÇAMENTO ── -->
+<div id="modal-detalhe" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+    <div class="px-8 py-6 border-b border-outline-variant/20 flex items-center justify-between">
+      <div>
+        <h3 class="font-headline font-bold text-xl text-on-surface">Orçamento</h3>
+        <p id="det-numero" class="text-xs text-on-surface-variant mt-0.5"></p>
+      </div>
+      <button id="modal-detalhe-close" class="p-2 rounded-full hover:bg-surface-container-low text-slate-500 transition-colors">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="px-8 py-6 space-y-6">
+      <!-- Empresa -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-lg bg-primary flex items-center justify-center">
+          <span class="text-on-primary font-headline font-black text-sm">PKM</span>
+        </div>
+        <div>
+          <p id="det-empresa-nome" class="font-headline font-bold text-on-surface">Pkm Gráfica</p>
+          <p class="text-xs text-on-surface-variant"><a href="/cdn-cgi/l/email-protection" class="__cf_email__" data-cfemail="69190204291902040e1b080f000a08470a0604470b1b">[email&#160;protected]</a></p>
+        </div>
+        <div class="ml-auto text-right">
+          <p class="text-xs text-on-surface-variant">Data</p>
+          <p id="det-data" class="text-sm font-medium text-on-surface"></p>
+        </div>
+      </div>
+
+      <!-- Cliente -->
+      <div class="bg-surface-container-low rounded-lg p-4">
+        <p class="text-xs text-on-surface-variant uppercase tracking-wider mb-1">Cliente</p>
+        <p id="det-cliente" class="font-semibold text-on-surface"></p>
+      </div>
+
+      <!-- Tabela do produto -->
+      <table class="w-full text-sm border-collapse">
+        <thead>
+          <tr class="bg-surface-container-high">
+            <th class="px-3 py-2 text-left text-xs uppercase tracking-wider text-on-surface-variant font-medium rounded-tl-lg">Material</th>
+            <th class="px-3 py-2 text-left text-xs uppercase tracking-wider text-on-surface-variant font-medium">Medidas</th>
+            <th class="px-3 py-2 text-center text-xs uppercase tracking-wider text-on-surface-variant font-medium">Qtd</th>
+            <th class="px-3 py-2 text-right text-xs uppercase tracking-wider text-on-surface-variant font-medium rounded-tr-lg">Total</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr class="border-b border-outline-variant/20">
+            <td id="det-material" class="px-3 py-3 text-on-surface"></td>
+            <td id="det-medidas" class="px-3 py-3 text-on-surface-variant font-mono text-xs"></td>
+            <td id="det-qtd" class="px-3 py-3 text-center text-on-surface-variant"></td>
+            <td id="det-preco" class="px-3 py-3 text-right font-bold text-on-surface"></td>
+          </tr>
+        </tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3" class="px-3 py-3 text-right text-xs uppercase tracking-wider text-on-surface-variant font-medium">Total</td>
+            <td id="det-total" class="px-3 py-3 text-right font-bold text-lg text-on-surface"></td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <!-- Status -->
+      <div class="flex items-center justify-between">
+        <span class="text-xs text-on-surface-variant uppercase tracking-wider">Estado</span>
+        <span id="det-status" class="text-xs font-bold px-3 py-1 rounded-full"></span>
+      </div>
+
+      <!-- Telefone para WhatsApp -->
+      <div id="det-telefone-wrap" class="flex items-center gap-3 bg-surface-container-low rounded-lg px-4 py-3">
+        <svg class="w-5 h-5 flex-shrink-0" viewBox="0 0 24 24" fill="#25D366"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.107.549 4.09 1.512 5.815L.057 23.492a.75.75 0 00.918.968l5.85-1.497A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.907 0-3.693-.497-5.243-1.367l-.374-.215-3.887.995.997-3.797-.235-.389A9.953 9.953 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+        <input id="det-telefone" type="tel" placeholder="Nº de telemóvel para WhatsApp"
+          class="flex-1 bg-transparent text-sm text-on-surface focus:outline-none placeholder:text-on-surface-variant/60"/>
+      </div>
+    </div>
+    <div class="px-8 py-5 border-t border-outline-variant/20 flex items-center justify-between gap-3">
+      <button id="btn-whatsapp-detalhe" onclick="enviarWhatsAppDetalhe()"
+        class="btn-whatsapp px-4 py-2.5 rounded-lg text-sm font-semibold flex items-center gap-2">
+        <svg class="w-4 h-4 flex-shrink-0" viewBox="0 0 24 24" fill="white"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.107.549 4.09 1.512 5.815L.057 23.492a.75.75 0 00.918.968l5.85-1.497A11.95 11.95 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.907 0-3.693-.497-5.243-1.367l-.374-.215-3.887.995.997-3.797-.235-.389A9.953 9.953 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>
+        Enviar por WhatsApp
+      </button>
+      <div class="flex gap-3">
+        <button id="modal-detalhe-cancel" class="px-5 py-2.5 border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors">Fechar</button>
+        <button id="btn-download-pdf" class="px-5 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm">download</span>
+          Descarregar PDF
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL MATERIAL ── -->
+<div id="modal-material" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-md">
+    <div class="px-8 py-6 border-b border-outline-variant/20 flex items-center justify-between">
+      <h3 id="modal-material-title" class="font-headline font-bold text-xl text-on-surface">Novo Material</h3>
+      <button id="modal-material-close" class="p-2 rounded-full hover:bg-surface-container-low text-slate-500">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="px-8 py-6 space-y-4">
+      <input id="mat-id-edit" type="hidden" value=""/>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Material (ID único) *</label>
+        <input id="mat-materiais" type="text" placeholder="ex: Pvc 3mm" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Nome Comercial *</label>
+        <input id="mat-nome" type="text" placeholder="ex: Painel PVC Forex 3mm Branco" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Preço por m² (€) *</label>
+        <input id="mat-preco" type="number" step="0.01" min="0" placeholder="0.00" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+    </div>
+    <div class="px-8 py-5 border-t border-outline-variant/20 flex justify-end gap-3">
+      <button id="modal-material-cancel" class="px-5 py-2.5 border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low">Cancelar</button>
+      <button id="modal-material-save" class="px-5 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 flex items-center gap-2">
+        <span class="material-symbols-outlined text-sm">save</span>Guardar
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL IMPORTAR CSV ── -->
+<div id="modal-importar" class="hidden fixed inset-0 z-50 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-md">
+    <div class="px-8 py-6 border-b border-outline-variant/20 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center">
+          <span class="material-symbols-outlined text-blue-600 text-sm">upload_file</span>
+        </div>
+        <h3 class="font-headline font-bold text-lg text-on-surface">Importar Orçamentos</h3>
+      </div>
+      <button id="modal-importar-close" class="p-2 rounded-full hover:bg-surface-container-low text-slate-500">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <!-- Estado: aguarda ficheiro -->
+    <div id="imp-estado-inicial" class="px-8 py-8 text-center space-y-4">
+      <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-50 flex items-center justify-center">
+        <span class="material-symbols-outlined text-blue-500 text-3xl">table_view</span>
+      </div>
+      <div>
+        <p class="font-semibold text-on-surface mb-1">Seleciona o ficheiro CSV exportado</p>
+        <p class="text-xs text-on-surface-variant">Formato: separador <code class="bg-surface-container px-1 rounded">;</code> · codificação UTF-8 · cabeçalho obrigatório</p>
+      </div>
+      <div class="bg-surface-container-low rounded-xl p-4 text-left text-xs text-on-surface-variant space-y-1">
+        <p class="font-semibold text-on-surface mb-2 uppercase tracking-wider text-xs">Colunas esperadas (mesma ordem do export):</p>
+        <p>Data · Cliente · Telefone · Material · Medidas · Quantidade · Preço de Venda (€) · Status</p>
+      </div>
+      <label class="inline-flex items-center gap-2 px-6 py-3 bg-primary text-on-primary rounded-xl text-sm font-semibold cursor-pointer hover:opacity-90 transition-all">
+        <span class="material-symbols-outlined text-sm">folder_open</span>
+        Escolher ficheiro CSV
+        <input id="csv-file-input-modal" type="file" accept=".csv,text/csv" class="hidden"/>
+      </label>
+    </div>
+
+    <!-- Estado: a processar -->
+    <div id="imp-estado-progresso" class="hidden px-8 py-8 text-center space-y-4">
+      <div class="spinner mx-auto" style="width:40px;height:40px;border-width:3px"></div>
+      <p class="font-semibold text-on-surface">A importar orçamentos...</p>
+      <div class="bg-surface-container-low rounded-xl p-4">
+        <div class="h-2 bg-surface-container rounded-full overflow-hidden">
+          <div id="imp-progress-bar" class="h-full bg-primary transition-all duration-300" style="width:0%"></div>
+        </div>
+        <p id="imp-progress-txt" class="text-xs text-on-surface-variant mt-2">A preparar...</p>
+      </div>
+    </div>
+
+    <!-- Estado: resultado -->
+    <div id="imp-estado-resultado" class="hidden px-8 py-8 space-y-4">
+      <div class="flex items-center gap-3 p-4 bg-emerald-50 border border-emerald-200 rounded-xl">
+        <span class="material-symbols-outlined text-emerald-600 text-2xl">check_circle</span>
+        <div>
+          <p id="imp-resultado-titulo" class="font-bold text-emerald-800"></p>
+          <p id="imp-resultado-sub" class="text-xs text-emerald-600 mt-0.5"></p>
+        </div>
+      </div>
+      <!-- Erros (se houver) -->
+      <div id="imp-erros-wrap" class="hidden">
+        <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Linhas ignoradas:</p>
+        <div id="imp-erros-lista" class="bg-surface-container-low rounded-xl p-3 text-xs text-on-surface-variant space-y-1 max-h-40 overflow-y-auto"></div>
+      </div>
+      <div class="flex justify-end gap-3">
+        <button id="imp-btn-fechar" class="px-5 py-2.5 border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low">Fechar</button>
+        <button id="imp-btn-novo" class="px-5 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm">upload_file</span>Importar outro
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ── TOAST ── -->
+<div id="toast" class="toast-hidden fixed bottom-6 right-6 z-50 flex items-center gap-3 px-5 py-3.5 rounded-xl shadow-xl text-sm font-medium text-white">
+  <span id="toast-icon" class="material-symbols-outlined text-sm"></span>
+  <span id="toast-msg"></span>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════════════════════════════
+// PERSONALIZAÇÃO DE MARCA — edita aqui para mudar o nome/logo em todo o sistema
+// ═══════════════════════════════════════════════════════════════════════════════
+const NOME_EMPRESA  = 'Pkm Gráfica';
+const EMAIL_EMPRESA = 'pkm@pkmgrafica.com.br';
+const LOGO_URL      = ''; // URL do logótipo (deixa vazio para usar texto)
+// ───────────────────────────────────────────────────────────────────────────────
+
+// Aplica o nome da empresa a todos os elementos marcados
+function applyBrand() {
+  const short = NOME_EMPRESA.replace(/\s+.*/, '').slice(0, 3).toUpperCase(); // ex: "PKM"
+  // Title
+  document.title = NOME_EMPRESA + ' — Painel de Controle';
+  // Login
+  const lbn = document.getElementById('login-brand-name');
+  if (lbn) lbn.textContent = NOME_EMPRESA;
+  const llt = document.getElementById('login-logo-text');
+  if (llt) {
+    if (LOGO_URL) {
+      llt.innerHTML = `<img src="${LOGO_URL}" alt="${NOME_EMPRESA}" class="h-8 object-contain"/>`;
+    } else {
+      llt.textContent = short;
+    }
+  }
+  // Sidebar
+  const sbn = document.getElementById('sidebar-brand-name');
+  if (sbn) sbn.textContent = NOME_EMPRESA;
+  // Modal detalhe
+  const den = document.getElementById('det-empresa-nome');
+  if (den) den.textContent = NOME_EMPRESA;
+}
+
+// ─── Config ───────────────────────────────────────────────────────────────────
+const SUPABASE_URL = 'https://nhgreprnmwgzfaaqkuwc.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5oZ3JlcHJubXdnemZhYXFrdXdjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM3ODYzNzgsImV4cCI6MjA4OTM2MjM3OH0.8puJRt4ig8meM9PL3MTb5mc_sNvkSLN18fOUZ4XFg80';
+const HEADERS = { 'apikey': SUPABASE_KEY, 'Authorization': 'Bearer ' + SUPABASE_KEY, 'Content-Type': 'application/json', 'Prefer': 'return=representation' };
+
+// ─── Supabase helpers (fetch-based, no SDK) ───────────────────────────────────
+const db = {
+  async select(table, order='created_at') {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?select=*&order=${order}.desc`, { headers: HEADERS });
+    const data = await r.json();
+    if (!r.ok) return { data: null, error: data };
+    return { data, error: null };
+  },
+  async insert(table, row) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}`, { method: 'POST', headers: HEADERS, body: JSON.stringify(row) });
+    const data = await r.json();
+    if (!r.ok) return { error: data };
+    return { error: null };
+  },
+  async delete(table, id) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/${table}?id=eq.${id}`, { method: 'DELETE', headers: HEADERS });
+    if (!r.ok) { const data = await r.json(); return { error: data }; }
+    return { error: null };
+  }
+};
+
+// ─── State ────────────────────────────────────────────────────────────────────
+let allRows = [], filteredRows = [];
+let currentPage = 1;
+const PAGE_SIZE = 10;
+let filterOpen = false;
+let activeFilters = { status: '', dateFrom: '', dateTo: '', search: '' };
+
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const fmt = v => '€ ' + Number(v||0).toLocaleString('pt-PT',{minimumFractionDigits:2});
+
+function initials(name='') {
+  return name.trim().split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase()||'?';
+}
+const AV_COLORS = [
+  'bg-primary-fixed text-on-primary-fixed',
+  'bg-secondary-fixed text-on-secondary-fixed',
+  'bg-slate-200 text-slate-700',
+  'bg-tertiary-fixed text-on-tertiary-fixed',
+];
+const avatarCls = name => AV_COLORS[(name||'').charCodeAt(0)%AV_COLORS.length];
+
+const STATUS_MAP = {
+  pending:    {cls:'bg-slate-200 text-slate-600',     lbl:'Pendente'},
+  approved:   {cls:'bg-blue-100 text-blue-800',       lbl:'Aprovado'},
+  paid:       {cls:'bg-emerald-100 text-emerald-800', lbl:'Aprovado e Pago'},
+  completed:  {cls:'bg-green-100 text-green-800',     lbl:'Finalizado'},
+};
+
+// Statuses that count towards revenue
+const PAID_STATUSES = ['completed', 'paid'];
+
+function badge(status='', id) {
+  const key = (status||'').toLowerCase();
+  const c = STATUS_MAP[key] || {cls:'bg-surface-container text-on-surface-variant', lbl:status||'—'};
+  // Funcionário: static badge only
+  if (currentRole !== 'admin') {
+    return `<span class="inline-block pl-3 pr-3 py-1 rounded-full text-xs font-bold uppercase tracking-tighter ${c.cls}">${c.lbl}</span>`;
+  }
+  const options = Object.entries(STATUS_MAP).map(([val, cfg]) =>
+    `<option value="${val}" ${val===key?'selected':''}>${cfg.lbl}</option>`
+  ).join('');
+  return `<div class="relative inline-block">
+    <select data-id="${id}" class="status-select appearance-none cursor-pointer pl-3 pr-6 py-1 rounded-full text-xs font-bold uppercase tracking-tighter border-0 focus:ring-2 focus:ring-primary focus:outline-none ${c.cls}">
+      ${options}
+    </select>
+    <span class="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 text-xs opacity-60">▾</span>
+  </div>`;
+}
+
+function toast(msg, type='success') {
+  const el   = document.getElementById('toast');
+  const icon = document.getElementById('toast-icon');
+  const txt  = document.getElementById('toast-msg');
+  el.classList.remove('bg-green-700','bg-red-700');
+  el.classList.add(type==='success' ? 'bg-green-700' : 'bg-red-700');
+  icon.textContent = type==='success' ? 'check_circle' : 'error';
+  txt.textContent  = msg;
+  el.classList.remove('toast-hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('toast-hidden'), 3500);
+}
+
+function skeletons(n=5) {
+  return Array.from({length:n}, ()=>`
+    <tr>
+      <td class="px-8 py-5"><div class="skeleton h-4 w-36"></div></td>
+      <td class="px-6 py-5"><div class="skeleton h-4 w-28"></div></td>
+      <td class="px-6 py-5"><div class="skeleton h-4 w-20"></div></td>
+      <td class="px-6 py-5"><div class="skeleton h-4 w-8"></div></td>
+      <td class="px-6 py-5"><div class="skeleton h-4 w-20"></div></td>
+      <td class="px-8 py-5"><div class="skeleton h-6 w-20 rounded-full"></div></td>
+      <td class="px-6 py-5"><div class="skeleton h-4 w-8"></div></td>
+    </tr>`).join('');
+}
+
+// ─── Fetch ────────────────────────────────────────────────────────────────────
+// fetchOrcamentos — versão com sanitizeRows definida abaixo
+
+// ─── Stats ────────────────────────────────────────────────────────────────────
+// updateStats — versão com mascaramento definida abaixo
+
+// ─── Filters ──────────────────────────────────────────────────────────────────
+function applyFilters() {
+  const s = activeFilters.search.toLowerCase();
+  filteredRows = allRows.filter(r => {
+    const ms = !s ||
+      (r.cliente||'').toLowerCase().includes(s) ||
+      (r.material||'').toLowerCase().includes(s) ||
+      (r.medidas||'').toLowerCase().includes(s);
+    const mst = !activeFilters.status || (r.status||'').toLowerCase()===activeFilters.status;
+    const d = (r.created_at||'').slice(0,10);
+    return ms && mst &&
+      (!activeFilters.dateFrom || d>=activeFilters.dateFrom) &&
+      (!activeFilters.dateTo   || d<=activeFilters.dateTo);
+  });
+  currentPage = 1;
+  renderTable();
+}
+
+// ─── Table — role-aware version defined in Auth section below ─────────────────
+
+// ─── Pagination ───────────────────────────────────────────────────────────────
+function renderPagination() {
+  const ctrl  = document.getElementById('pagination-controls');
+  const total = Math.ceil(filteredRows.length/PAGE_SIZE);
+  if (total<=1) { ctrl.innerHTML=''; return; }
+
+  const prev = `<button id="pg-prev" class="w-8 h-8 flex items-center justify-center rounded border border-outline-variant hover:bg-surface-container-low ${currentPage===1?'opacity-40 cursor-not-allowed':''}">
+    <span class="material-symbols-outlined text-sm">chevron_left</span></button>`;
+  const pages = Array.from({length:total},(_,i)=>i+1).map(p=>
+    `<button data-page="${p}" class="w-8 h-8 flex items-center justify-center rounded text-xs font-bold ${p===currentPage?'bg-primary text-on-primary':'border border-outline-variant hover:bg-surface-container-low'}">${p}</button>`
+  ).join('');
+  const next = `<button id="pg-next" class="w-8 h-8 flex items-center justify-center rounded border border-outline-variant hover:bg-surface-container-low ${currentPage===total?'opacity-40 cursor-not-allowed':''}">
+    <span class="material-symbols-outlined text-sm">chevron_right</span></button>`;
+
+  ctrl.innerHTML = prev + pages + next;
+  document.getElementById('pg-prev').addEventListener('click',()=>{ if(currentPage>1){currentPage--;renderTable();} });
+  document.getElementById('pg-next').addEventListener('click',()=>{ if(currentPage<total){currentPage++;renderTable();} });
+  ctrl.querySelectorAll('[data-page]').forEach(b=>{
+    b.addEventListener('click',()=>{ currentPage=Number(b.dataset.page); renderTable(); });
+  });
+}
+
+// ─── Delete ───────────────────────────────────────────────────────────────────
+async function deleteRow(id) {
+  if (!confirm('Eliminar este orçamento?')) return;
+  const {error} = await db.delete('orcamentos', id);
+  if (error) { toast('Erro: '+JSON.stringify(error),'error'); return; }
+  toast('Orçamento eliminado.','success');
+  fetchOrcamentos();
+}
+
+// ─── Update Status ───────────────────────────────────────────────────────────
+async function updateStatus(id, newStatus) {
+  const body = {status: newStatus};
+  // Só grava finalizado_em se for a primeira vez (campo ainda vazio)
+  // Nunca apaga — a data original de faturação é sempre preservada
+  if (newStatus === 'completed' || newStatus === 'paid') {
+    const row = allRows.find(r => String(r.id) === String(id));
+    if (!row || !row.finalizado_em) {
+      body.finalizado_em = new Date().toISOString();
+    }
+    // Se já tem finalizado_em, não altera — mantém a data original
+  }
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/orcamentos?id=eq.${id}`, {
+    method: 'PATCH',
+    headers: {...HEADERS, 'Prefer': 'return=minimal'},
+    body: JSON.stringify(body)
+  });
+  if (!r.ok) {
+    const err = await r.json();
+    toast('Erro ao atualizar: ' + JSON.stringify(err), 'error');
+    fetchOrcamentos();
+    return;
+  }
+  const lbl = STATUS_MAP[newStatus]?.lbl || newStatus;
+  toast(`Estado atualizado para "${lbl}"`, 'success');
+  // Update local data without full reload for snappy UX
+  allRows = allRows.map(row => row.id == id ? {...row, status: newStatus} : row);
+  applyFilters();
+  updateStats();
+}
+
+// ─── Insert ───────────────────────────────────────────────────────────────────
+async function saveOrcamento() {
+  const cliente    = document.getElementById('form-cliente').value.trim();
+  const material   = document.getElementById('form-material').value;
+  const largura    = document.getElementById('form-largura').value;
+  const altura     = document.getElementById('form-altura').value;
+  const medidas    = largura && altura ? `${largura}cm x ${altura}cm` : '';
+  const quantidade = document.getElementById('form-qtd').value;
+  const preco      = Number(document.getElementById('form-preco').value);
+  const status     = document.getElementById('form-status').value;
+  const telefone   = document.getElementById('form-telefone').value.trim();
+
+  if (!cliente||!material||!quantidade||!preco) {
+    toast('Preenche todos os campos obrigatórios (*)','error'); return;
+  }
+
+  const btn = document.getElementById('modal-save');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> A guardar...`;
+
+  const {error} = await db.insert('orcamentos', {cliente, material, medidas, quantidade, preco, status, telefone, origem: 'Balcão'});
+
+  btn.disabled = false;
+  btn.innerHTML = `<span class="material-symbols-outlined text-sm">save</span> Guardar`;
+
+  if (error) { toast('Erro: '+JSON.stringify(error),'error'); return; }
+  closeModal();
+  toast('Orçamento criado!','success');
+  fetchOrcamentos();
+}
+
+// ─── Export CSV ───────────────────────────────────────────────────────────────
+function exportCSV() {
+  // Separador ; para compatibilidade Excel (PT)
+  const SEP = ';';
+  const esc = v => `"${String(v||'').replace(/"/g,'""')}"`;
+
+  // Data em DD/MM/YYYY HH:mm — string simples entre aspas
+  // O Excel não tenta converter texto entre aspas para data, eliminando o ######
+  const fmtData = iso => {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return iso;
+    const pad = n => String(n).padStart(2, '0');
+    return `${pad(d.getDate())}/${pad(d.getMonth()+1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const STATUS_PT = { pending:'Pendente', approved:'Aprovado', paid:'Aprov. e Pago', completed:'Finalizado' };
+
+  const hdr = ['Data','Cliente','Telefone','Material','Medidas','Quantidade','Preço de Venda (€)','Status','Origem'];
+  const rows = filteredRows.map(r => [
+    esc(fmtData(r.created_at)),          // "15/01/2025 14:32" — texto, nunca ######
+    esc(r.cliente),
+    esc(r.telefone || ''),
+    esc(r.material),
+    esc(r.medidas),
+    String(r.quantidade || 0),
+    String(Number(r.preco||0).toFixed(2)).replace('.',','),
+    esc(STATUS_PT[(r.status||'').toLowerCase()] || r.status || ''),
+    esc(r.origem || 'Balcão'),
+  ]);
+
+  const csv = [hdr.join(SEP), ...rows.map(r => r.join(SEP))].join('\r\n');
+  const filename = `orcamentos_${NOME_EMPRESA.replace(/\s+/g,'-').toLowerCase()}_${new Date().toISOString().slice(0,10)}.csv`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' }));
+  a.download = filename;
+  a.click();
+  toast(`Exportado: ${filename}`, 'success');
+}
+
+// ─── Importador CSV ───────────────────────────────────────────────────────────
+
+function abrirModalImportar() {
+  // Reset ao estado inicial
+  document.getElementById('imp-estado-inicial').classList.remove('hidden');
+  document.getElementById('imp-estado-progresso').classList.add('hidden');
+  document.getElementById('imp-estado-resultado').classList.add('hidden');
+  document.getElementById('csv-file-input-modal').value = '';
+  document.getElementById('modal-importar').classList.remove('hidden');
+}
+
+function fecharModalImportar() {
+  document.getElementById('modal-importar').classList.add('hidden');
+}
+
+// Parser de CSV robusto — lida com campos entre aspas que contêm ; ou \n
+function parseCSV(text) {
+  // Normalizar quebras de linha
+  text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  const rows = [];
+  let row = [], field = '', inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i+1] === '"') { field += '"'; i++; } // "" escapado
+        else inQuotes = false;
+      } else {
+        field += ch;
+      }
+    } else {
+      if (ch === '"') {
+        inQuotes = true;
+      } else if (ch === ';') {
+        row.push(field.trim()); field = '';
+      } else if (ch === '\n') {
+        row.push(field.trim()); field = '';
+        if (row.some(c => c !== '')) rows.push(row);
+        row = [];
+      } else {
+        field += ch;
+      }
+    }
+  }
+  // Última linha (sem \n final)
+  row.push(field.trim());
+  if (row.some(c => c !== '')) rows.push(row);
+
+  return rows;
+}
+
+// Converte "DD/MM/YYYY HH:mm" para ISO 8601 que o Supabase aceita
+// Também aceita "DD/MM/YYYY", "YYYY-MM-DD" e deixa passar formatos já correctos
+function parseDateToISO(str) {
+  if (!str) return null;
+  str = str.trim();
+
+  // DD/MM/YYYY HH:mm
+  const m1 = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})$/);
+  if (m1) {
+    const [,d,mo,y,h,mi] = m1;
+    return `${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}T${h.padStart(2,'0')}:${mi}:00`;
+  }
+  // DD/MM/YYYY
+  const m2 = str.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (m2) {
+    const [,d,mo,y] = m2;
+    return `${y}-${mo.padStart(2,'0')}-${d.padStart(2,'0')}T00:00:00`;
+  }
+  // YYYY-MM-DD (já correcto)
+  const m3 = str.match(/^\d{4}-\d{2}-\d{2}/);
+  if (m3) return str;
+
+  return null; // formato desconhecido — será ignorado na validação
+}
+
+// Normaliza o status de PT para o valor interno
+function parseStatus(str) {
+  const map = {
+    'pendente': 'pending', 'pending': 'pending',
+    'aprovado': 'approved', 'approved': 'approved',
+    'aprov. e pago': 'paid', 'aprovado e pago': 'paid', 'paid': 'paid',
+    'finalizado': 'completed', 'completed': 'completed',
+  };
+  return map[(str || '').toLowerCase().trim()] || 'pending';
+}
+
+// Limpa número de telefone para guardar consistentemente
+function limpaTelefone(str) {
+  if (!str) return '';
+  return str.replace(/[^\d+]/g, '').replace(/^\+/, '') || '';
+}
+
+async function processarCSV(file) {
+  // Mudar para estado de progresso
+  document.getElementById('imp-estado-inicial').classList.add('hidden');
+  document.getElementById('imp-estado-progresso').classList.remove('hidden');
+  document.getElementById('imp-progress-bar').style.width = '0%';
+  document.getElementById('imp-progress-txt').textContent = 'A ler ficheiro...';
+
+  const text = await file.text();
+  const rows = parseCSV(text);
+
+  if (rows.length < 2) {
+    fecharModalImportar();
+    toast('O ficheiro está vazio ou sem dados.', 'error');
+    return;
+  }
+
+  // ── Construir índice de duplicados a partir dos dados em memória ──────────────
+  // Chave: "cliente|material|medidas|data(YYYY-MM-DD)" — tudo em lowercase/trim
+  // O índice é construído uma única vez antes do loop para máxima performance
+  document.getElementById('imp-progress-txt').textContent = 'A verificar duplicados em memória...';
+
+  const normalizar = s => (s || '').toString().trim().toLowerCase();
+  const chaveData  = iso => (iso || '').slice(0, 10); // só YYYY-MM-DD para comparar
+
+  const indiceDuplicados = new Set(
+    allRows.map(r =>
+      `${normalizar(r.cliente)}|${normalizar(r.material)}|${normalizar(r.medidas)}|${chaveData(r.created_at)}`
+    )
+  );
+
+  // ── Cabeçalho — identificar índices das colunas de forma flexível ─────────────
+  const header = rows[0].map(h => h.toLowerCase().trim());
+  const idx = {
+    data:     header.findIndex(h => h.includes('data')),
+    cliente:  header.findIndex(h => h.includes('cliente')),
+    telefone: header.findIndex(h => h.includes('telef') || h.includes('phone')),
+    material: header.findIndex(h => h.includes('material')),
+    medidas:  header.findIndex(h => h.includes('medida')),
+    qtd:      header.findIndex(h => h.includes('quant') || h === 'qtd'),
+    preco:    header.findIndex(h => h.includes('pre') || h.includes('valor')),
+    status:   header.findIndex(h => h.includes('status') || h.includes('estado')),
+  };
+
+  const dataRows  = rows.slice(1).filter(r => r.some(c => c !== ''));
+  const total     = dataRows.length;
+  let importados  = 0;
+  let duplicados  = 0;
+  const erros     = [];
+
+  for (let i = 0; i < total; i++) {
+    const r = dataRows[i];
+    const lineNum = i + 2; // +1 header, +1 base-1
+
+    // Barra de progresso
+    const pct = Math.round(((i + 1) / total) * 100);
+    document.getElementById('imp-progress-bar').style.width = pct + '%';
+    document.getElementById('imp-progress-txt').textContent =
+      `A verificar linha ${i + 1} de ${total}… (${importados} novos, ${duplicados} duplicados)`;
+
+    // ── Extrair campos ────────────────────────────────────────────────────────
+    const cliente  = idx.cliente  >= 0 ? r[idx.cliente]  : '';
+    const material = idx.material >= 0 ? r[idx.material] : '';
+    const medidasR = idx.medidas  >= 0 ? r[idx.medidas]  : '';
+    const precoStr = idx.preco    >= 0 ? r[idx.preco]    : '';
+    const qtdStr   = idx.qtd      >= 0 ? r[idx.qtd]      : '1';
+    const dataStr  = idx.data     >= 0 ? r[idx.data]     : '';
+
+    // ── Validação obrigatória ─────────────────────────────────────────────────
+    if (!cliente.trim()) {
+      erros.push(`Linha ${lineNum}: campo 'Cliente' em falta — ignorada`);
+      continue;
+    }
+    if (!material.trim()) {
+      erros.push(`Linha ${lineNum}: campo 'Material' em falta — ignorada`);
+      continue;
+    }
+    const preco = parseFloat((precoStr || '0').replace(',', '.'));
+    if (isNaN(preco) || preco <= 0) {
+      erros.push(`Linha ${lineNum}: preço inválido ("${precoStr}") — ignorada`);
+      continue;
+    }
+
+    // ── Verificação de duplicado ──────────────────────────────────────────────
+    // Converte a data do CSV para YYYY-MM-DD para comparar com allRows
+    const dataISO  = parseDateToISO(dataStr);
+    const dataChave = chaveData(dataISO); // "2025-01-15" ou "" se sem data
+
+    const chave = `${normalizar(cliente)}|${normalizar(material)}|${normalizar(medidasR)}|${dataChave}`;
+
+    if (indiceDuplicados.has(chave)) {
+      duplicados++;
+      erros.push(`Linha ${lineNum} (${cliente.trim()}): já existe no sistema — ignorada`);
+      continue;
+    }
+
+    // ── Construir objeto e inserir ────────────────────────────────────────────
+    const obj = {
+      cliente:    cliente.trim(),
+      material:   material.trim(),
+      medidas:    medidasR.trim(),
+      quantidade: parseInt(qtdStr.replace(',', '.')) || 1,
+      preco,
+      status:     parseStatus(idx.status >= 0 ? r[idx.status] : ''),
+      telefone:   limpaTelefone(idx.telefone >= 0 ? r[idx.telefone] : ''),
+    };
+    if (dataISO) obj.created_at = dataISO;
+
+    obj.origem = obj.origem || 'Balcão'; // CSV sem origem definida → assume Balcão
+    const { error } = await db.insert('orcamentos', obj);
+    if (error) {
+      erros.push(`Linha ${lineNum} (${cliente.trim()}): erro Supabase — ${JSON.stringify(error).slice(0, 80)}`);
+    } else {
+      importados++;
+      // Adicionar ao índice local para evitar duplicar dentro do mesmo ficheiro
+      indiceDuplicados.add(chave);
+    }
+
+    // Pausa a cada 10 para não saturar a API
+    if ((i + 1) % 10 === 0) await new Promise(res => setTimeout(res, 100));
+  }
+
+  // ── Resultado ─────────────────────────────────────────────────────────────────
+  document.getElementById('imp-estado-progresso').classList.add('hidden');
+  document.getElementById('imp-estado-resultado').classList.remove('hidden');
+
+  // Título principal
+  document.getElementById('imp-resultado-titulo').textContent =
+    importados > 0
+      ? `✅ Importação concluída com sucesso!`
+      : `ℹ️ Nenhum registo novo encontrado`;
+
+  // Subtítulo com breakdown detalhado
+  const partes = [];
+  partes.push(`${importados} novo${importados !== 1 ? 's' : ''} adicionado${importados !== 1 ? 's' : ''}`);
+  if (duplicados > 0) partes.push(`${duplicados} já existia${duplicados !== 1 ? 'm' : ''} no sistema`);
+  const outrosErros = erros.length - duplicados;
+  if (outrosErros > 0) partes.push(`${outrosErros} com erro de validação`);
+  document.getElementById('imp-resultado-sub').textContent =
+    `${total} linha${total !== 1 ? 's' : ''} processada${total !== 1 ? 's' : ''} — ${partes.join(' · ')}`;
+
+  // Lista de linhas ignoradas (duplicados + erros)
+  if (erros.length > 0) {
+    document.getElementById('imp-erros-wrap').classList.remove('hidden');
+    // Separar duplicados de outros erros visualmente
+    document.getElementById('imp-erros-lista').innerHTML = erros.map(e => {
+      const isDup = e.includes('já existe no sistema');
+      return `<p class="py-0.5 border-b border-outline-variant/10 last:border-0 flex items-start gap-1.5">
+        <span class="mt-0.5 flex-shrink-0 ${isDup ? 'text-amber-500' : 'text-red-400'}">
+          ${isDup ? '⚠' : '✕'}
+        </span>
+        <span>${e}</span>
+      </p>`;
+    }).join('');
+  } else {
+    document.getElementById('imp-erros-wrap').classList.add('hidden');
+  }
+
+  // Recarregar dados se houve inserções
+  if (importados > 0) fetchOrcamentos();
+}
+
+// ── Eventos do importador ─────────────────────────────────────────────────────
+
+// Botão da tabela → abre modal
+document.getElementById('btn-importar').addEventListener('click', abrirModalImportar);
+
+// Fechar modal
+document.getElementById('modal-importar-close').addEventListener('click', fecharModalImportar);
+document.getElementById('modal-importar').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-importar')) fecharModalImportar();
+});
+
+// File input dentro do modal (botão Escolher ficheiro)
+document.getElementById('csv-file-input-modal').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) processarCSV(file);
+});
+
+// File input externo (botão da tabela via input oculto — fallback)
+document.getElementById('csv-file-input').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (file) { abrirModalImportar(); setTimeout(() => processarCSV(file), 50); }
+});
+
+// Botões do estado de resultado
+document.getElementById('imp-btn-fechar').addEventListener('click', fecharModalImportar);
+document.getElementById('imp-btn-novo').addEventListener('click', () => {
+  document.getElementById('imp-estado-inicial').classList.remove('hidden');
+  document.getElementById('imp-estado-resultado').classList.add('hidden');
+  document.getElementById('csv-file-input-modal').value = '';
+});
+
+// ─── Modal ────────────────────────────────────────────────────────────────────
+// openModal — versão role-aware definida abaixo
+function closeModal() {
+  document.getElementById('modal-overlay').classList.add('hidden');
+}
+
+// ─── Nav ──────────────────────────────────────────────────────────────────────
+const NAV_TITLES = {
+  dashboard:'Dashboard de Vendas', producao:'Produção',
+  estoque:'Estoque', financeiro:'Financeiro', relatorios:'Relatórios'
+};
+
+function showSection(sec) {
+  ['dashboard','producao','relatorios','estoque','financeiro'].forEach(s => {
+    document.getElementById('view-'+s).classList.toggle('hidden', sec !== s);
+  });
+  document.getElementById('page-title').textContent = NAV_TITLES[sec] || sec;
+  if (sec === 'producao') renderKanban();
+  if (sec === 'relatorios') renderRelatorios();
+  if (sec === 'estoque') renderEstoque();
+  if (sec === 'financeiro') renderFinanceiro();
+}
+
+document.querySelectorAll('.nav-link[data-section]').forEach(link=>{
+  link.addEventListener('click', e=>{
+    e.preventDefault();
+    document.querySelectorAll('.nav-link[data-section]').forEach(l=>l.classList.remove('active'));
+    link.classList.add('active');
+    showSection(link.dataset.section);
+  });
+});
+
+// ─── Events ───────────────────────────────────────────────────────────────────
+document.getElementById('btn-novo-orcamento').addEventListener('click', openModal);
+
+// Mostrar botão WA no Novo Orçamento assim que o telefone for preenchido
+document.getElementById('form-telefone').addEventListener('input', () => {
+  const btn = document.getElementById('btn-whatsapp-novo');
+  btn.classList.toggle('hidden', !document.getElementById('form-telefone').value.trim());
+});
+document.getElementById('modal-detalhe-close').addEventListener('click', closeDetalhe);
+document.getElementById('modal-detalhe-cancel').addEventListener('click', closeDetalhe);
+document.getElementById('btn-download-pdf').addEventListener('click', generatePDF);
+document.getElementById('modal-detalhe').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-detalhe')) closeDetalhe();
+});
+document.getElementById('modal-close').addEventListener('click', closeModal);
+document.getElementById('modal-cancel').addEventListener('click', closeModal);
+document.getElementById('modal-save').addEventListener('click', saveOrcamento);
+document.getElementById('modal-overlay').addEventListener('click', e=>{
+  if(e.target===document.getElementById('modal-overlay')) closeModal();
+});
+document.getElementById('btn-exportar').addEventListener('click', exportCSV);
+document.getElementById('btn-refresh').addEventListener('click', fetchOrcamentos);
+document.getElementById('btn-refresh-kanban').addEventListener('click', ()=>{ fetchOrcamentos(); renderKanban(); });
+document.getElementById('btn-filtrar').addEventListener('click', ()=>{
+  filterOpen = !filterOpen;
+  const fp = document.getElementById('filter-panel');
+  fp.classList.toggle('open', filterOpen);
+  fp.classList.toggle('closed', !filterOpen);
+});
+document.getElementById('btn-aplicar-filtro').addEventListener('click', ()=>{
+  activeFilters.status   = document.getElementById('filter-status').value;
+  activeFilters.dateFrom = document.getElementById('filter-date-from').value;
+  activeFilters.dateTo   = document.getElementById('filter-date-to').value;
+  applyFilters();
+});
+document.getElementById('btn-limpar-filtro').addEventListener('click', ()=>{
+  ['filter-status','filter-date-from','filter-date-to'].forEach(id=>document.getElementById(id).value='');
+  activeFilters = {...activeFilters, status:'', dateFrom:'', dateTo:''};
+  applyFilters();
+});
+document.getElementById('btn-ver-todos').addEventListener('click', ()=>{
+  activeFilters = {status:'',dateFrom:'',dateTo:'',search:''};
+  document.getElementById('search-input').value='';
+  ['filter-status','filter-date-from','filter-date-to'].forEach(id=>document.getElementById(id).value='');
+  applyFilters();
+});
+document.getElementById('btn-notif').addEventListener('click', ()=>toast('Sem novas notificações.','success'));
+document.getElementById('btn-fix-datas').addEventListener('click', fixDatasAntigas);
+document.getElementById('btn-settings').addEventListener('click', ()=>toast('Definições em desenvolvimento.','error'));
+
+let _st;
+document.getElementById('search-input').addEventListener('input', e=>{
+  clearTimeout(_st);
+  _st = setTimeout(()=>{ activeFilters.search=e.target.value; applyFilters(); }, 300);
+});
+
+// ─── Relatórios ──────────────────────────────────────────────────────────────
+let chartsInitialized = false;
+let chartMensalInst, chartDonaInst, chartMateriaisInst;
+
+function renderRelatorios() {
+  if (!allRows.length) return;
+
+  const fmt2 = v => '€ ' + Number(v||0).toLocaleString('pt-PT',{minimumFractionDigits:2});
+
+  // Metric cards
+  const total = allRows.reduce((s,r)=>s+Number(r.preco||0),0);
+  document.getElementById('rel-total').textContent = fmt2(total);
+  document.getElementById('rel-total-sub').textContent = allRows.length + ' orçamentos no total';
+
+  const now = new Date();
+  const thisMonth = now.getFullYear() + '-' + String(now.getMonth()+1).padStart(2,'0');
+  const monthRows = allRows.filter(r=>(r.created_at||'').slice(0,7)===thisMonth);
+  document.getElementById('rel-pedidos').textContent = monthRows.length;
+  const finalizadosMes = monthRows.filter(r=>['completed','paid'].includes((r.status||'').toLowerCase())).length;
+  document.getElementById('rel-pedidos-sub').textContent = finalizadosMes + ' finalizados este mês';
+
+  // Monthly data for current year
+  const year = now.getFullYear();
+  const monthlyData = Array(12).fill(0);
+  allRows.forEach(r => {
+    if (!r.created_at) return;
+    const d = new Date(r.created_at);
+    if (d.getFullYear() === year) monthlyData[d.getMonth()] += Number(r.preco||0);
+  });
+
+  // Status counts
+  const statusCounts = { pending:0, approved:0, paid:0, completed:0 };
+  allRows.forEach(r => {
+    const s = (r.status||'').toLowerCase();
+    if (statusCounts[s] !== undefined) statusCounts[s]++;
+  });
+
+  // Top materials
+  const matMap = {};
+  allRows.forEach(r => {
+    if (!r.material) return;
+    matMap[r.material] = (matMap[r.material]||0) + Number(r.preco||0);
+  });
+  const topMats = Object.entries(matMap).sort((a,b)=>b[1]-a[1]).slice(0,5);
+
+  if (chartsInitialized) {
+    chartMensalInst.data.datasets[0].data = monthlyData;
+    chartMensalInst.update();
+    chartDonaInst.data.datasets[0].data = [statusCounts.pending, statusCounts.approved, statusCounts.paid, statusCounts.completed];
+    chartDonaInst.update();
+    chartMateriaisInst.data.labels = topMats.map(m=>m[0]);
+    chartMateriaisInst.data.datasets[0].data = topMats.map(m=>Math.round(m[1]*100)/100);
+    chartMateriaisInst.update();
+    return;
+  }
+
+  chartsInitialized = true;
+
+  chartMensalInst = new Chart(document.getElementById('chartMensal'), {
+    type: 'bar',
+    data: {
+      labels: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+      datasets: [{ label: 'Faturação', data: monthlyData, backgroundColor: '#185FA5', borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { font:{size:11}, color:'#888780', autoSkip:false }, grid:{display:false} },
+        y: { ticks: { font:{size:11}, color:'#888780', callback: v=>'€'+Number(v).toLocaleString('pt-PT') }, grid:{color:'rgba(0,0,0,0.05)'} }
+      }
+    }
+  });
+
+  chartDonaInst = new Chart(document.getElementById('chartDona'), {
+    type: 'doughnut',
+    data: {
+      labels: ['Pendente','Aprovado','Aprov. e Pago','Finalizado'],
+      datasets: [{ data: [statusCounts.pending, statusCounts.approved, statusCounts.paid, statusCounts.completed], backgroundColor: ['#888780','#185FA5','#1D9E75','#3B6D11'], borderWidth: 0 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      cutout: '65%',
+      plugins: { legend: { display: false } }
+    }
+  });
+
+  chartMateriaisInst = new Chart(document.getElementById('chartMateriais'), {
+    type: 'bar',
+    indexAxis: 'y',
+    data: {
+      labels: topMats.map(m=>m[0]),
+      datasets: [{ data: topMats.map(m=>Math.round(m[1]*100)/100), backgroundColor: ['#185FA5','#378ADD','#85B7EB','#B5D4F4','#E6F1FB'], borderRadius: 4 }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { font:{size:11}, color:'#888780', callback: v=>'€'+Number(v).toLocaleString('pt-PT') }, grid:{color:'rgba(0,0,0,0.05)'} },
+        y: { ticks: { font:{size:11}, color:'#888780' }, grid:{display:false} }
+      }
+    }
+  });
+}
+
+// ─── Kanban ───────────────────────────────────────────────────────────────────
+// Statuses that appear in "Trabalhos em Produção"
+const IN_PRODUCAO = ['approved', 'paid'];
+
+function kanbanCard(r) {
+  const statusCfg = STATUS_MAP[(r.status||'').toLowerCase()] || {cls:'bg-slate-100 text-slate-600', lbl: r.status};
+  return `
+    <div class="kanban-card bg-white rounded-xl shadow-sm border border-outline-variant/20 p-4 select-none"
+         draggable="true" data-id="${r.id}" data-status="${r.status||''}">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded ${avatarCls(r.cliente)} flex items-center justify-center font-bold text-xs flex-shrink-0">${initials(r.cliente)}</div>
+          <span class="font-semibold text-sm text-on-surface truncate max-w-32">${r.cliente||'—'}</span>
+        </div>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-full ${statusCfg.cls}">${statusCfg.lbl}</span>
+      </div>
+      <p class="text-xs text-on-surface-variant mb-1"><span class="font-medium text-on-surface">Material:</span> ${r.material||'—'}</p>
+      <p class="text-xs text-on-surface-variant mb-1"><span class="font-medium text-on-surface">Medidas:</span> <span class="font-mono">${r.medidas||'—'}</span></p>
+      <p class="text-xs text-on-surface-variant"><span class="font-medium text-on-surface">Qtd:</span> ${r.quantidade||'—'}</p>
+    </div>`;
+}
+
+function renderKanban() {
+  const colProducao   = document.getElementById('col-producao');
+  const colFinalizado = document.getElementById('col-finalizado');
+  const countProducao   = document.getElementById('count-producao');
+  const countFinalizado = document.getElementById('count-finalizado');
+
+  // Trabalhos em produção = approved + paid
+  const producaoRows   = allRows.filter(r => IN_PRODUCAO.includes((r.status||'').toLowerCase()));
+  // Finalizado
+  const finalizadoRows = allRows.filter(r => (r.status||'').toLowerCase() === 'completed');
+
+  countProducao.textContent   = producaoRows.length;
+  countFinalizado.textContent = finalizadoRows.length;
+
+  // Render produção column
+  colProducao.innerHTML = producaoRows.length
+    ? producaoRows.map(kanbanCard).join('')
+    : `<div class="text-center text-on-surface-variant text-xs py-10">Nenhum trabalho em produção.<br><span class="opacity-60">Aprova pedidos no Dashboard para aparecerem aqui.</span></div>`;
+
+  // Render finalizado column
+  const hint = `<div class="text-center text-green-400 text-xs py-6 pointer-events-none">
+    <span class="material-symbols-outlined text-3xl block mb-1">move_to_inbox</span>
+    Arrasta aqui para finalizar
+  </div>`;
+
+  const finalizadoCardHtml = r => `
+    <div class="bg-white rounded-xl shadow-sm border border-outline-variant/20 p-4" data-id="${r.id}">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded ${avatarCls(r.cliente)} flex items-center justify-center font-bold text-xs flex-shrink-0">${initials(r.cliente)}</div>
+          <span class="font-semibold text-sm text-on-surface truncate max-w-32">${r.cliente||'—'}</span>
+        </div>
+        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800">Finalizado</span>
+      </div>
+      <p class="text-xs text-on-surface-variant mb-1"><span class="font-medium text-on-surface">Material:</span> ${r.material||'—'}</p>
+      <p class="text-xs text-on-surface-variant mb-1"><span class="font-medium text-on-surface">Medidas:</span> <span class="font-mono">${r.medidas||'—'}</span></p>
+      <p class="text-xs text-on-surface-variant mb-3"><span class="font-medium text-on-surface">Qtd:</span> ${r.quantidade||'—'}</p>
+      ${currentRole === 'admin' ? `<button data-id="${r.id}" data-to="approved"
+        class="btn-devolver w-full text-xs py-1.5 bg-blue-50 text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors font-medium">
+        ↩ Devolver à Produção
+      </button>` : ''}
+    </div>`;
+
+  colFinalizado.innerHTML = finalizadoRows.length
+    ? finalizadoRows.map(finalizadoCardHtml).join('') + hint
+    : hint;
+
+  // Wire devolver buttons
+  colFinalizado.querySelectorAll('.btn-devolver').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      await updateStatus(btn.dataset.id, btn.dataset.to);
+      await fetchOrcamentos();
+    });
+  });
+
+  // Drag events on produção cards only (only these can be dragged to finalizado)
+  colProducao.querySelectorAll('.kanban-card').forEach(card => {
+    card.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('id', card.dataset.id);
+      setTimeout(() => card.classList.add('dragging'), 0);
+    });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+  });
+
+  // Drop zone is wired once via initDropZone()
+}
+
+// Drop zone wired once on page load
+function initDropZone() {
+  const el = document.getElementById('col-finalizado');
+  el.addEventListener('dragover', e => {
+    e.preventDefault();
+    el.classList.add('drag-over');
+  });
+  el.addEventListener('dragleave', e => {
+    if (!el.contains(e.relatedTarget)) el.classList.remove('drag-over');
+  });
+  el.addEventListener('drop', async e => {
+    e.preventDefault();
+    el.classList.remove('drag-over');
+    const id = e.dataTransfer.getData('id');
+    if (!id) return;
+    await updateStatus(id, 'completed');
+    await fetchOrcamentos();
+  });
+}
+
+// ─── Estoque ──────────────────────────────────────────────────────────────────
+let estSearch = '';
+
+function renderEstoque() {
+  const filtered = materiais.filter(m =>
+    !estSearch ||
+    (m.materiais||'').toLowerCase().includes(estSearch) ||
+    (m.nome_comercial||'').toLowerCase().includes(estSearch)
+  );
+
+  // Stats
+  document.getElementById('est-total').textContent = materiais.length;
+  const precos = materiais.map(m => Number(m.preco_m2||0)).filter(p=>p>0);
+  const medio = precos.length ? precos.reduce((a,b)=>a+b,0)/precos.length : 0;
+  document.getElementById('est-preco-medio').textContent = fmt(medio);
+
+  // Mais usado
+  const matCount = {};
+  allRows.forEach(r => { if(r.material) matCount[r.material] = (matCount[r.material]||0)+1; });
+  const topMat = Object.entries(matCount).sort((a,b)=>b[1]-a[1])[0];
+  document.getElementById('est-mais-usado').textContent = topMat ? topMat[0] : '—';
+
+  const tbody = document.getElementById('est-table-body');
+  if (!filtered.length) {
+    tbody.innerHTML = `<tr><td colspan="5" class="px-8 py-12 text-center text-on-surface-variant text-sm">Nenhum material encontrado.</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map(m => {
+    const usados = allRows.filter(r => r.material === m.materiais).length;
+    const bar = materiais.length ? Math.round((usados / Math.max(...Object.values(matCount),1))*100) : 0;
+    return `
+    <tr class="hover:bg-surface-container-low/50 transition-colors">
+      <td class="px-8 py-4">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center flex-shrink-0">
+            <span class="material-symbols-outlined text-primary text-sm">category</span>
+          </div>
+          <span class="font-semibold text-sm text-on-surface">${m.materiais||'—'}</span>
+        </div>
+      </td>
+      <td class="px-6 py-4 text-on-surface-variant text-sm">${m.nome_comercial||'—'}</td>
+      <td class="px-6 py-4 font-bold text-sm text-on-surface">${fmt(m.preco_m2)}<span class="font-normal text-on-surface-variant text-xs">/m²</span></td>
+      <td class="px-6 py-4">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-medium text-on-surface">${usados}</span>
+          <div class="flex-1 h-1.5 bg-surface-container rounded-full overflow-hidden max-w-20">
+            <div class="h-full bg-primary transition-all duration-700" style="width:${bar}%"></div>
+          </div>
+        </div>
+      </td>
+      <td class="px-6 py-4">
+        ${currentRole === 'admin' ? `<div class="flex items-center gap-2">
+          <button data-mat='${JSON.stringify(m).replace(/'/g,"&#39;")}' class="btn-edit-mat p-1.5 rounded-lg hover:bg-blue-50 text-blue-600 transition-colors" title="Editar">
+            <span class="material-symbols-outlined text-sm">edit</span>
+          </button>
+          <button data-id="${m.id}" class="btn-del-mat p-1.5 rounded-lg hover:bg-red-50 text-red-400 hover:text-red-600 transition-colors" title="Eliminar">
+            <span class="material-symbols-outlined text-sm">delete</span>
+          </button>
+        </div>` : ''}
+      </td>
+    </tr>`;
+  }).join('');
+
+  tbody.querySelectorAll('.btn-edit-mat').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const m = JSON.parse(btn.dataset.mat);
+      openMaterialModal(m);
+    });
+  });
+  tbody.querySelectorAll('.btn-del-mat').forEach(btn => {
+    btn.addEventListener('click', () => deleteMaterial(btn.dataset.id));
+  });
+}
+
+function openMaterialModal(m = null) {
+  document.getElementById('mat-id-edit').value = m ? m.id : '';
+  document.getElementById('mat-materiais').value = m ? m.materiais||'' : '';
+  document.getElementById('mat-nome').value = m ? m.nome_comercial||'' : '';
+  document.getElementById('mat-preco').value = m ? m.preco_m2||'' : '';
+  document.getElementById('modal-material-title').textContent = m ? 'Editar Material' : 'Novo Material';
+  document.getElementById('mat-materiais').disabled = !!m; // cant change ID key on edit
+  document.getElementById('modal-material').classList.remove('hidden');
+}
+function closeMaterialModal() {
+  document.getElementById('modal-material').classList.add('hidden');
+}
+
+async function saveMaterial() {
+  const id = document.getElementById('mat-id-edit').value;
+  const mat = document.getElementById('mat-materiais').value.trim();
+  const nome = document.getElementById('mat-nome').value.trim();
+  const preco = parseFloat(document.getElementById('mat-preco').value);
+
+  if (!mat || !nome || isNaN(preco)) {
+    toast('Preenche todos os campos obrigatórios (*)','error'); return;
+  }
+
+  const btn = document.getElementById('modal-material-save');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner"></span> A guardar...`;
+
+  let r;
+  if (id) {
+    // PATCH
+    r = await fetch(`${SUPABASE_URL}/rest/v1/materiais?id=eq.${id}`, {
+      method: 'PATCH',
+      headers: {...HEADERS, 'Prefer':'return=minimal'},
+      body: JSON.stringify({ nome_comercial: nome, preco_m2: preco })
+    });
+  } else {
+    // POST
+    r = await fetch(`${SUPABASE_URL}/rest/v1/materiais`, {
+      method: 'POST',
+      headers: HEADERS,
+      body: JSON.stringify({ materiais: mat, nome_comercial: nome, preco_m2: preco })
+    });
+  }
+
+  btn.disabled = false;
+  btn.innerHTML = `<span class="material-symbols-outlined text-sm">save</span>Guardar`;
+
+  if (!r.ok) {
+    const err = await r.json();
+    toast('Erro: ' + JSON.stringify(err), 'error'); return;
+  }
+  closeMaterialModal();
+  toast(id ? 'Material atualizado!' : 'Material adicionado!', 'success');
+  await fetchMateriais();
+  renderEstoque();
+}
+
+async function deleteMaterial(id) {
+  if (!confirm('Eliminar este material? Esta ação não pode ser desfeita.')) return;
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/materiais?id=eq.${id}`, {
+    method: 'DELETE', headers: HEADERS
+  });
+  if (!r.ok) { toast('Erro ao eliminar.', 'error'); return; }
+  toast('Material eliminado.', 'success');
+  await fetchMateriais();
+  renderEstoque();
+}
+
+// Material modal events
+document.getElementById('btn-novo-material').addEventListener('click', () => openMaterialModal());
+document.getElementById('modal-material-close').addEventListener('click', closeMaterialModal);
+document.getElementById('modal-material-cancel').addEventListener('click', closeMaterialModal);
+document.getElementById('modal-material-save').addEventListener('click', saveMaterial);
+document.getElementById('modal-material').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-material')) closeMaterialModal();
+});
+
+let _est;
+document.getElementById('est-search').addEventListener('input', e => {
+  clearTimeout(_est);
+  _est = setTimeout(() => { estSearch = e.target.value.toLowerCase(); renderEstoque(); }, 200);
+});
+
+// ─── Financeiro ───────────────────────────────────────────────────────────────
+let chartFinLinhaInst = null, chartFinPizzaInst = null;
+let finChartsInit = false;
+
+function renderFinanceiro() {
+  if (!allRows.length) return;
+
+  const total = allRows.reduce((s,r)=>s+Number(r.preco||0),0);
+  const confirmada = allRows.filter(r=>['approved','paid','completed'].includes((r.status||'').toLowerCase()))
+    .reduce((s,r)=>s+Number(r.preco||0),0);
+  const pipeline = allRows.filter(r=>(r.status||'').toLowerCase()==='pending')
+    .reduce((s,r)=>s+Number(r.preco||0),0);
+  const ticket = allRows.length ? total / allRows.length : 0;
+
+  document.getElementById('fin-receita-total').textContent = fmt(total);
+  document.getElementById('fin-receita-sub').textContent = `${allRows.length} orçamento${allRows.length!==1?'s':''}`;
+  document.getElementById('fin-confirmada').textContent = fmt(confirmada);
+  document.getElementById('fin-pipeline').textContent = fmt(pipeline);
+  document.getElementById('fin-ticket').textContent = fmt(ticket);
+
+  // ── Canal de Vendas: Balcão vs Telegram/IA ────────────────────────────────
+  const canalBalcao = allRows.filter(r => {
+    const o = (r.origem || 'Balcão').trim();
+    return o === 'Balcão' || o === '';
+  });
+  const canalIA = allRows.filter(r => {
+    const o = (r.origem || '').toLowerCase();
+    return o.includes('telegram') || o.includes('ia') || o.includes('bot');
+  });
+  // Apenas dois canais: Balcão e Telegram/IA
+
+  const volBalcao = canalBalcao.reduce((s,r) => s + Number(r.preco||0), 0);
+  const volIA     = canalIA.reduce((s,r) => s + Number(r.preco||0), 0);
+  const volCanais = volBalcao + volIA;
+
+  document.getElementById('fin-canal-balcao-vol').textContent = fmt(volBalcao);
+  document.getElementById('fin-canal-balcao-cnt').textContent = `${canalBalcao.length} pedido${canalBalcao.length !== 1 ? 's' : ''}`;
+  document.getElementById('fin-canal-ia-vol').textContent = fmt(volIA);
+  document.getElementById('fin-canal-ia-cnt').textContent  = `${canalIA.length} pedido${canalIA.length !== 1 ? 's' : ''}`;
+
+  // Barra proporcional Balcão vs IA
+  const pctBalcao = volCanais > 0 ? Math.round((volBalcao / volCanais) * 100) : 50;
+  document.getElementById('fin-canal-bar').style.width = pctBalcao + '%';
+  document.getElementById('fin-canal-pct').textContent  =
+    volCanais > 0 ? `${pctBalcao}% Balcão · ${100 - pctBalcao}% IA` : '—';
+
+  document.getElementById('fin-canal-outros').classList.add('hidden');
+
+  // Year selector
+  const years = [...new Set(allRows.map(r=>(r.created_at||'').slice(0,4)).filter(Boolean))].sort().reverse();
+  const selAno = document.getElementById('fin-ano-sel');
+  const curAno = selAno.value || (years[0]||String(new Date().getFullYear()));
+  selAno.innerHTML = years.map(y=>`<option value="${y}" ${y===curAno?'selected':''}>${y}</option>`).join('');
+
+  // Monthly confirmed for selected year
+  const monthlyConf = Array(12).fill(0);
+  allRows.forEach(r => {
+    const s = (r.status||'').toLowerCase();
+    if (!['approved','paid','completed'].includes(s)) return;
+    const d = new Date(r.created_at||'');
+    if (String(d.getFullYear()) === curAno) monthlyConf[d.getMonth()] += Number(r.preco||0);
+  });
+
+  // By status for pizza
+  const statusTotals = {pending:0, approved:0, paid:0, completed:0};
+  allRows.forEach(r => {
+    const s = (r.status||'').toLowerCase();
+    if (statusTotals[s] !== undefined) statusTotals[s] += Number(r.preco||0);
+  });
+
+  if (finChartsInit) {
+    chartFinLinhaInst.data.datasets[0].data = monthlyConf;
+    chartFinLinhaInst.update();
+    chartFinPizzaInst.data.datasets[0].data = Object.values(statusTotals);
+    chartFinPizzaInst.update();
+  } else {
+    finChartsInit = true;
+    chartFinLinhaInst = new Chart(document.getElementById('chartFinLinha'), {
+      type: 'line',
+      data: {
+        labels: ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'],
+        datasets: [{
+          label: 'Receita confirmada', data: monthlyConf,
+          borderColor: '#185FA5', backgroundColor: 'rgba(24,95,165,0.10)',
+          tension: 0.4, fill: true, pointBackgroundColor: '#185FA5', pointRadius: 4
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false } },
+        scales: {
+          x: { ticks: { font:{size:11}, color:'#888780' }, grid:{display:false} },
+          y: { ticks: { font:{size:11}, color:'#888780', callback: v=>'€'+Number(v).toLocaleString('pt-PT') }, grid:{color:'rgba(0,0,0,0.05)'} }
+        }
+      }
+    });
+
+    chartFinPizzaInst = new Chart(document.getElementById('chartFinPizza'), {
+      type: 'doughnut',
+      data: {
+        labels: ['Pendente','Aprovado','Aprov. e Pago','Finalizado'],
+        datasets: [{
+          data: Object.values(statusTotals),
+          backgroundColor: ['#888780','#185FA5','#1D9E75','#3B6D11'],
+          borderWidth: 0
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '60%',
+        plugins: {
+          legend: { position: 'bottom', labels: { font:{size:11}, boxWidth:12 } },
+          tooltip: { callbacks: { label: ctx => ' ' + fmt(ctx.raw) } }
+        }
+      }
+    });
+  }
+
+  // Top clientes
+  const clienteMap = {};
+  allRows.forEach(r => {
+    if (!r.cliente) return;
+    if (!clienteMap[r.cliente]) clienteMap[r.cliente] = { count:0, total:0 };
+    clienteMap[r.cliente].count++;
+    clienteMap[r.cliente].total += Number(r.preco||0);
+  });
+  const topC = Object.entries(clienteMap).sort((a,b)=>b[1].total-a[1].total).slice(0,10);
+  const maxVol = topC[0]?.[1]?.total || 1;
+
+  document.getElementById('fin-top-clientes').innerHTML = topC.map(([name, d], i) => {
+    const share = Math.round((d.total/total)*100);
+    const ticket_c = d.total / d.count;
+    return `
+    <tr class="hover:bg-surface-container-low/30 transition-colors">
+      <td class="py-3 pr-4 text-on-surface-variant text-xs font-bold">${i+1}</td>
+      <td class="py-3 pr-6">
+        <div class="flex items-center gap-2">
+          <div class="w-7 h-7 rounded ${avatarCls(name)} flex items-center justify-center font-bold text-xs flex-shrink-0">${initials(name)}</div>
+          <span class="font-semibold text-sm text-on-surface">${name}</span>
+        </div>
+      </td>
+      <td class="py-3 text-right text-sm text-on-surface-variant">${d.count}</td>
+      <td class="py-3 text-right font-bold text-sm text-on-surface">${fmt(d.total)}</td>
+      <td class="py-3 text-right text-sm text-on-surface-variant">${fmt(ticket_c)}</td>
+      <td class="py-3 pl-4">
+        <div class="flex items-center gap-2">
+          <div class="flex-1 h-1.5 bg-surface-container rounded-full overflow-hidden w-24">
+            <div class="h-full bg-primary transition-all duration-700" style="width:${Math.round((d.total/maxVol)*100)}%"></div>
+          </div>
+          <span class="text-xs text-on-surface-variant w-8 text-right">${share}%</span>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// Year change re-renders chart
+document.getElementById('fin-ano-sel').addEventListener('change', () => {
+  if (finChartsInit) {
+    finChartsInit = false; // force chart rebuild for new year
+    document.getElementById('chartFinLinha').getContext('2d'); // canvas still there
+    // destroy and recreate
+    if (chartFinLinhaInst) { chartFinLinhaInst.destroy(); chartFinLinhaInst = null; }
+    if (chartFinPizzaInst) { chartFinPizzaInst.destroy(); chartFinPizzaInst = null; }
+  }
+  renderFinanceiro();
+});
+
+
+
+async function fetchMateriais() {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/materiais?select=*&order=materiais.asc`, { headers: HEADERS });
+  if (!r.ok) return;
+  materiais = await r.json();
+  const sel = document.getElementById('form-material');
+  sel.innerHTML = '<option value="">Seleciona o material...</option>' +
+    materiais.map(m => `<option value="${m.materiais}" data-preco="${m.preco_m2}">${m.materiais} — ${m.nome_comercial}</option>`).join('');
+  // Re-render estoque if visible
+  if (!document.getElementById('view-estoque').classList.contains('hidden')) renderEstoque();
+}
+
+// ─── Normalização de materiais ───────────────────────────────────────
+const MATERIAL_MAP = {
+  // Pvc 3mm
+  'pvc 3mm': 'Pvc 3mm', 'pvc3mm': 'Pvc 3mm', 'pvc de 3mm': 'Pvc 3mm',
+  'placa pvc 3mm': 'Pvc 3mm', 'placa pvc 3mm branco': 'Pvc 3mm',
+  'pvc3 mm': 'Pvc 3mm', 'p.v.c 3mm': 'Pvc 3mm',
+  // Pvc 5mm
+  'pvc 5mm': 'Pvc 5mm', 'pvc5mm': 'Pvc 5mm', 'pvc de 5mm': 'Pvc 5mm',
+  'placa pvc 5mm': 'Pvc 5mm', 'placa pvc 5mm branco': 'Pvc 5mm',
+  // Pvc 10mm
+  'pvc 10mm': 'Pvc 10mm', 'pvc10mm': 'Pvc 10mm', 'pvc de 10mm': 'Pvc 10mm',
+  'placa pvc 10mm': 'Pvc 10mm', 'placa pvc 10mm branco': 'Pvc 10mm',
+  'pvc10 mm': 'Pvc 10mm', 'p.v.c 10mm': 'Pvc 10mm',
+  // Acrilico 3mm
+  'acrilico 3mm': 'Acrilico 3mm', 'acrilico de 3mm': 'Acrilico 3mm',
+  'acrилico 3mm': 'Acrilico 3mm', 'acrílico 3mm': 'Acrilico 3mm',
+  'acrílico de 3mm': 'Acrilico 3mm', 'placa acrilico 3mm': 'Acrilico 3mm',
+  'placa acrilico 3mm branco': 'Acrilico 3mm', 'acrilico3mm': 'Acrilico 3mm',
+  // Acrilico 4mm
+  'acrilico 4mm': 'Acrilico 4mm', 'acrilico de 4mm': 'Acrilico 4mm',
+  'acrílico 4mm': 'Acrilico 4mm', 'acrílico de 4mm': 'Acrilico 4mm',
+  'placa acrilico 4mm': 'Acrilico 4mm', 'placa acrilico 5mm branco': 'Acrilico 4mm',
+  'acrilico4mm': 'Acrilico 4mm',
+  // Acrilico 10mm
+  'acrilico 10mm': 'Acrilico 10mm', 'acrilico de 10mm': 'Acrilico 10mm',
+  'acrílico 10mm': 'Acrilico 10mm', 'acrílico de 10mm': 'Acrilico 10mm',
+  'placa acrilico 10mm': 'Acrilico 10mm', 'placa acrilico 10mm branco': 'Acrilico 10mm',
+  'acrilico10mm': 'Acrilico 10mm', 'acrílico de 10mm': 'Acrilico 10mm',
+};
+
+function normalizeMaterial(name) {
+  if (!name) return name;
+  const key = name.trim().toLowerCase()
+    .normalize('NFD').replace(/[̀-ͯ]/g, '') // remove acentos
+    .replace(/\s+/g, ' ');                             // normaliza espaços
+  return MATERIAL_MAP[key] || name;
+}
+
+function calcPreco() {
+  const sel     = document.getElementById('form-material');
+  const largura = parseFloat(document.getElementById('form-largura').value) || 0;
+  const altura  = parseFloat(document.getElementById('form-altura').value) || 0;
+  const qtd     = parseFloat(document.getElementById('form-qtd').value) || 1;
+  const opt     = sel.options[sel.selectedIndex];
+  const precoM2 = opt ? parseFloat(opt.dataset.preco) || 0 : 0;
+  const isFuncionario = currentRole === 'funcionario';
+  const DESC_MAX_FUNC  = 15; // limite de desconto para funcionário
+
+  // IVA — toggle correcto por role
+  const comIva = isFuncionario
+    ? document.getElementById('form-iva-standalone').checked
+    : document.getElementById('form-iva').checked;
+
+  // Desconto — com limite para funcionário
+  let desconto = parseFloat(document.getElementById('form-desconto').value) || 0;
+  const avisoDesc = document.getElementById('aviso-desconto');
+  if (isFuncionario && desconto > DESC_MAX_FUNC) {
+    desconto = DESC_MAX_FUNC;
+    document.getElementById('form-desconto').value = DESC_MAX_FUNC;
+    avisoDesc.classList.remove('hidden');
+  } else {
+    avisoDesc.classList.add('hidden');
+  }
+
+  if (!precoM2 || !largura || !altura) {
+    document.getElementById('preco-preview').classList.add('hidden');
+    return;
+  }
+
+  // Cálculo base
+  const margem      = isFuncionario ? 40 : (parseFloat(document.getElementById('form-margem').value) || 0);
+  const areaM2      = (largura * altura) / 10000;
+  const custo       = areaM2 * precoM2 * qtd;                               // custo real (sem margem)
+  const comMargem   = Math.round(custo * (1 + margem / 100) * 100) / 100;  // preço c/ margem
+  const descValor   = Math.round(comMargem * (desconto / 100) * 100) / 100; // valor do desconto
+  const aposDesc    = Math.round((comMargem - descValor) * 100) / 100;      // após desconto
+  const ivaValor    = Math.round(aposDesc * 0.23 * 100) / 100;
+  const total       = comIva ? Math.round((aposDesc + ivaValor) * 100) / 100 : aposDesc;
+  const lucroReal   = Math.round((aposDesc - custo) * 100) / 100;           // só para admin
+
+  // ── Linhas partilhadas do preview ──
+  const ivaDetalhe         = document.getElementById('preco-iva-detalhe');
+  const linhaDescontoDetalhe = document.getElementById('linha-desconto-detalhe');
+  const linhaLucroAdmin    = document.getElementById('linha-lucro-admin');
+
+  if (isFuncionario) {
+    // ── Funcionário: preview simplificado ─────────────────────────────────────
+    // Fórmula: dimensões × qtd [− desc%] [+ IVA]
+    let formula = `${largura}cm × ${altura}cm × ${qtd} un.`;
+    if (desconto > 0) formula += ` − ${desconto}% desc.`;
+    if (comIva)       formula += ` + IVA 23%`;
+    document.getElementById('preco-formula').textContent = formula;
+
+    // Sem lucro real, sem custo — ocultar linhas admin
+    linhaLucroAdmin.classList.add('hidden');
+    document.getElementById('linha-base-custo').style.display = 'none';
+
+    // Desconto no detalhe IVA (só valor, sem revelar base de custo)
+    if (comIva || desconto > 0) {
+      ivaDetalhe.classList.remove('hidden');
+      if (desconto > 0) {
+        linhaDescontoDetalhe.classList.remove('hidden');
+        document.getElementById('label-desc-detalhe').textContent = `Desconto ${desconto}%:`;
+        document.getElementById('preco-desconto-valor').textContent = '− ' + fmt(descValor);
+      } else {
+        linhaDescontoDetalhe.classList.add('hidden');
+      }
+      if (comIva) {
+        document.getElementById('preco-base').textContent      = '—';
+        document.getElementById('preco-iva-valor').textContent = fmt(ivaValor);
+      }
+    } else {
+      ivaDetalhe.classList.add('hidden');
+    }
+
+  } else {
+    // ── Admin: preview completo ────────────────────────────────────────────────
+    let formula = `${largura}cm × ${altura}cm ÷ 10000 = ${areaM2.toFixed(4)} m² × €${precoM2}/m² × ${qtd} un. + ${margem}% margem`;
+    if (desconto > 0) formula += ` − ${desconto}% desc.`;
+    document.getElementById('preco-formula').textContent = formula;
+
+    // Detalhe IVA + desconto + lucro real
+    if (comIva || desconto > 0) {
+      ivaDetalhe.classList.remove('hidden');
+
+      // Base s/ desconto
+      document.getElementById('linha-base-custo').style.display = '';
+      document.getElementById('preco-base').textContent = fmt(comMargem);
+
+      // Desconto
+      if (desconto > 0) {
+        linhaDescontoDetalhe.classList.remove('hidden');
+        document.getElementById('label-desc-detalhe').textContent = `Desconto ${desconto}%:`;
+        document.getElementById('preco-desconto-valor').textContent = '− ' + fmt(descValor);
+      } else {
+        linhaDescontoDetalhe.classList.add('hidden');
+      }
+
+      // Lucro real (admin only)
+      linhaLucroAdmin.classList.remove('hidden');
+      document.getElementById('preco-lucro-real').textContent = fmt(lucroReal);
+
+      // IVA
+      if (comIva) {
+        document.getElementById('preco-iva-valor').textContent = fmt(ivaValor);
+      }
+    } else {
+      ivaDetalhe.classList.add('hidden');
+      linhaLucroAdmin.classList.add('hidden');
+    }
+  }
+
+  document.getElementById('preco-calculado').textContent = fmt(total);
+  document.getElementById('preco-preview').classList.remove('hidden');
+  document.getElementById('form-preco').value = total.toFixed(2);
+}
+
+// Wire auto-calc events (called after DOM ready)
+function initCalcListeners() {
+  ['form-material','form-largura','form-altura','form-qtd'].forEach(id => {
+    document.getElementById(id).addEventListener('input', calcPreco);
+    document.getElementById(id).addEventListener('change', calcPreco);
+  });
+  // Toggle IVA do admin
+  document.getElementById('form-iva').addEventListener('change', calcPreco);
+  document.getElementById('form-margem').addEventListener('input', calcPreco);
+  // Toggle IVA do funcionário (standalone)
+  document.getElementById('form-iva-standalone').addEventListener('change', calcPreco);
+  // Desconto — visível para todos, aplica em tempo real
+  document.getElementById('form-desconto').addEventListener('input', calcPreco);
+}
+
+// ─── Detalhe & PDF ───────────────────────────────────────────────────────────
+let currentDetalheRow = null;
+
+// openDetalhe — versão com mascaramento definida abaixo
+
+function closeDetalhe() {
+  document.getElementById('modal-detalhe').classList.add('hidden');
+  currentDetalheRow = null;
+}
+
+function generatePDF() {
+  const r = currentDetalheRow;
+  if (!r) return;
+
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, margin = 20;
+
+  // ── Header ──
+  doc.setFillColor(0, 29, 68);
+  doc.rect(0, 0, W, 40, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFontSize(20);
+  doc.setFont('helvetica', 'bold');
+  doc.text(NOME_EMPRESA, margin, 18);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.text(EMAIL_EMPRESA, margin, 26);
+
+  doc.setFontSize(11);
+  doc.setFont('helvetica', 'bold');
+  doc.text('ORÇAMENTO', W - margin, 16, { align: 'right' });
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  const num = 'Nº ' + String(r.id).padStart(4, '0');
+  const data = r.created_at ? new Date(r.created_at).toLocaleDateString('pt-PT') : '—';
+  doc.text(num, W - margin, 23, { align: 'right' });
+  doc.text('Data: ' + data, W - margin, 30, { align: 'right' });
+
+  // ── Cliente ──
+  doc.setTextColor(0, 0, 0);
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.text('CLIENTE', margin, 56);
+  doc.setDrawColor(0, 29, 68);
+  doc.setLineWidth(0.5);
+  doc.line(margin, 58, W - margin, 58);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(11);
+  doc.text(r.cliente || '—', margin, 66);
+
+  // ── Tabela ──
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'bold');
+  doc.setTextColor(255,255,255);
+  doc.setFillColor(0, 29, 68);
+  doc.rect(margin, 76, W - margin*2, 9, 'F');
+  doc.text('MATERIAL', margin + 3, 82);
+  doc.text('MEDIDAS', 95, 82);
+  doc.text('QTD', 145, 82);
+  doc.text('TOTAL', W - margin - 3, 82, { align: 'right' });
+
+  doc.setTextColor(0, 0, 0);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.setFillColor(242, 244, 246);
+  doc.rect(margin, 85, W - margin*2, 10, 'F');
+  doc.text(String(r.material || '—').substring(0, 35), margin + 3, 92);
+  doc.text(String(r.medidas || '—'), 95, 92);
+  doc.text(String(r.quantidade || '—'), 145, 92);
+  doc.text(fmt(r.preco), W - margin - 3, 92, { align: 'right' });
+
+  // ── Total ──
+  doc.setDrawColor(0, 29, 68);
+  doc.setLineWidth(0.3);
+  doc.line(margin, 100, W - margin, 100);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(11);
+  doc.text('TOTAL', W - margin - 40, 108);
+  doc.setFontSize(13);
+  doc.text(fmt(r.preco), W - margin - 3, 108, { align: 'right' });
+
+  // ── Estado ──
+  doc.setFontSize(9);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(100, 100, 100);
+  const statusLbl = STATUS_MAP[(r.status||'').toLowerCase()]?.lbl || r.status || '—';
+  doc.text('Estado: ' + statusLbl, margin, 108);
+
+  // ── Footer ──
+  doc.setFontSize(8);
+  doc.setTextColor(150, 150, 150);
+  doc.text(NOME_EMPRESA + ' — Documento gerado automaticamente', W/2, 285, { align: 'center' });
+
+  doc.save('orcamento-' + String(r.id).padStart(4,'0') + '.pdf');
+  toast('PDF descarregado!', 'success');
+}
+
+// ─── Corrigir datas antigas ────────────────────────────────────────────
+async function fixDatasAntigas() {
+  const btn = document.getElementById('btn-fix-datas');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> A corrigir...';
+
+  // Find all completed/paid rows without finalizado_em
+  const rows = allRows.filter(r =>
+    PAID_STATUSES.includes((r.status||'').toLowerCase()) && !r.finalizado_em
+  );
+
+  if (!rows.length) {
+    toast('Todos os pedidos já têm data de faturação!', 'success');
+    btn.disabled = false;
+    btn.innerHTML = '<span class="material-symbols-outlined text-sm">build</span> Corrigir datas antigas';
+    return;
+  }
+
+  let fixed = 0;
+  for (const row of rows) {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/orcamentos?id=eq.${row.id}`, {
+      method: 'PATCH',
+      headers: {...HEADERS, 'Prefer': 'return=minimal'},
+      body: JSON.stringify({ finalizado_em: row.created_at })
+    });
+    if (r.ok) fixed++;
+  }
+
+  await fetchOrcamentos();
+  toast(`${fixed} pedido${fixed!==1?'s':''} corrigido${fixed!==1?'s':''}!`, 'success');
+  btn.disabled = false;
+  btn.innerHTML = '<span class="material-symbols-outlined text-sm">check</span> Concluído';
+  setTimeout(() => {
+    btn.innerHTML = '<span class="material-symbols-outlined text-sm">build</span> Corrigir datas antigas';
+  }, 3000);
+}
+
+
+// ─── Auto-refresh (só quando logado) ─────────────────────────────────────────
+let _refreshInterval = null;
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// SUPABASE AUTH + ROLE-AWARE UI + MODO BALCÃO
+// ═══════════════════════════════════════════════════════════════════════════════
+
+const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentRole = null; // 'admin' | 'funcionario'
+let modoBalcao   = false;
+
+// ── Papel lido dos metadados do Supabase (sem emails no código) ───────────────
+function getRole(user) {
+  return ((user.user_metadata || {}).role || '').toLowerCase() === 'admin'
+    ? 'admin' : 'funcionario';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FILTRAGEM DE MEMÓRIA — remove campos financeiros para funcionário
+// ═══════════════════════════════════════════════════════════════════════════════
+function sanitizeRows(rows) {
+  if (currentRole === 'admin') return rows;
+  // Remove preco_custo e lucro de cada objecto — nunca existem em memória
+  return rows.map(r => {
+    const clean = { ...r };
+    delete clean.preco_custo;
+    delete clean.lucro;
+    return clean;
+  });
+}
+
+// ── Aplica restrições de UI conforme o role ───────────────────────────────────
+function applyRole(user) {
+  const isAdmin = currentRole === 'admin';
+  const name    = (user.email || '').split('@')[0];
+
+  // Sidebar session badge
+  document.getElementById('session-role').textContent = isAdmin ? 'Administrador' : 'Funcionário';
+  document.getElementById('session-user').textContent = user.email;
+  document.getElementById('session-icon').textContent = isAdmin ? 'admin_panel_settings' : 'badge';
+  document.getElementById('header-avatar').textContent = name.slice(0, 2).toUpperCase();
+
+  // Role badge no topbar
+  document.getElementById('role-badge-admin').style.display = isAdmin  ? 'flex' : 'none';
+  document.getElementById('role-badge-func').style.display  = !isAdmin ? 'flex' : 'none';
+
+  // Botão Modo Balcão — só admin vê
+  document.getElementById('btn-balcao').style.display = isAdmin ? 'flex' : 'none';
+
+  // Abas e botões só para admin
+  document.querySelectorAll('[data-admin="true"]').forEach(el => {
+    el.style.display = isAdmin ? '' : 'none';
+  });
+
+  // Botão Novo Orçamento — visível para todos
+  document.getElementById('btn-novo-wrap').style.display = '';
+
+  // Botões admin-only de acção
+  ['btn-exportar', 'btn-fix-datas', 'btn-novo-material'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.style.display = isAdmin ? '' : 'none';
+  });
+
+  // Cards financeiros — mostrar/ocultar
+  if (isAdmin) {
+    // Admin vê os cards de faturação, oculta os de staff
+    document.getElementById('card-faturacao').classList.remove('hidden');
+    document.getElementById('card-faturado-hoje').classList.remove('hidden');
+    document.getElementById('card-staff-producao').classList.add('hidden');
+    document.getElementById('card-staff-total').classList.add('hidden');
+  } else {
+    // Funcionário vê os cards operacionais, oculta os financeiros
+    document.getElementById('card-faturacao').classList.add('hidden');
+    document.getElementById('card-faturado-hoje').classList.add('hidden');
+    document.getElementById('card-staff-producao').classList.remove('hidden');
+    document.getElementById('card-staff-total').classList.remove('hidden');
+  }
+
+  // Coluna de preço na tabela — funcionário VÊ o preço de venda (para cobrar)
+  // mas não vê lucro (que não existe na tabela HTML — apenas no campo preco)
+  document.querySelectorAll('.th-preco').forEach(el => {
+    el.style.display = ''; // sempre visível — é o preço de venda
+  });
+
+  // Modal Novo Orçamento — bloco margem oculto para funcionário
+  const blocoMargem = document.getElementById('bloco-margem');
+  if (blocoMargem) blocoMargem.style.display = isAdmin ? '' : 'none';
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// MODO BALCÃO — admin pode ocultar lucro ao mostrar o ecrã a um cliente
+// ═══════════════════════════════════════════════════════════════════════════════
+function toggleBalcao() {
+  modoBalcao = !modoBalcao;
+  document.body.classList.toggle('balcao-mode', modoBalcao);
+  const btn = document.getElementById('btn-balcao');
+  if (modoBalcao) {
+    btn.classList.add('bg-green-700', 'text-white', 'border-green-700');
+    btn.classList.remove('text-slate-600', 'border-outline-variant');
+    toast('Modo Balcão activado — lucro oculto', 'success');
+  } else {
+    btn.classList.remove('bg-green-700', 'text-white', 'border-green-700');
+    btn.classList.add('text-slate-600', 'border-outline-variant');
+    toast('Modo Balcão desactivado', 'success');
+  }
+}
+document.getElementById('btn-balcao').addEventListener('click', toggleBalcao);
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// FETCH — filtro de memória aplicado antes de qualquer processamento
+// ═══════════════════════════════════════════════════════════════════════════════
+async function fetchOrcamentos() {
+  document.getElementById('table-body').innerHTML = skeletons();
+  const {data, error} = await db.select('orcamentos');
+  if (error) {
+    toast('Erro ao carregar: ' + JSON.stringify(error), 'error');
+    document.getElementById('table-body').innerHTML =
+      `<tr><td colspan="7" class="px-8 py-12 text-center text-on-surface-variant text-sm">Erro ao ligar ao Supabase.</td></tr>`;
+    return;
+  }
+  // 1. Normalizar material  2. Sanitizar — remove lucro/preco_custo para funcionário
+  allRows = sanitizeRows(
+    (data || []).map(r => ({ ...r, material: normalizeMaterial(r.material) }))
+  );
+  applyFilters();
+  updateStats();
+  if (!document.getElementById('view-producao').classList.contains('hidden')) renderKanban();
+}
+
+// ── renderTable — funcionário VÊ preço de venda, não vê lucro ─────────────────
+// ── Badge de origem — ícone visual por canal ──────────────────────────────────
+function origemBadge(origem) {
+  const o = (origem || 'Balcão').trim();
+  if (o.toLowerCase().includes('telegram') || o.toLowerCase().includes('ia') || o.toLowerCase().includes('bot')) {
+    return `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-violet-50 text-violet-700 font-medium">🤖 ${o}</span>`;
+  }
+  return `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-medium">🖥️ Balcão</span>`;
+}
+
+function renderTable() {
+  const tbody   = document.getElementById('table-body');
+  const start   = (currentPage - 1) * PAGE_SIZE;
+  const page    = filteredRows.slice(start, start + PAGE_SIZE);
+  const isAdmin = currentRole === 'admin';
+
+  if (!page.length) {
+    tbody.innerHTML = `<tr><td colspan="8" class="px-8 py-12 text-center text-on-surface-variant text-sm">Nenhum pedido encontrado.</td></tr>`;
+    document.getElementById('pagination-info').textContent = '0 pedidos';
+    document.getElementById('pagination-controls').innerHTML = '';
+    return;
+  }
+
+  tbody.innerHTML = page.map(r => `
+    <tr class="hover:bg-surface transition-colors cursor-pointer" onclick="openDetalhe(${JSON.stringify(r).replace(/"/g, '&quot;')})">
+      <td class="px-8 py-5">
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded ${avatarCls(r.cliente)} flex items-center justify-center font-bold text-xs flex-shrink-0">${initials(r.cliente)}</div>
+          <span class="text-on-surface font-semibold text-sm">${r.cliente || '—'}</span>
+        </div>
+      </td>
+      <td class="px-6 py-5 text-on-surface-variant text-sm">${r.material || '—'}</td>
+      <td class="px-6 py-5 text-on-surface-variant text-sm font-mono">${r.medidas || '—'}</td>
+      <td class="px-6 py-5 text-on-surface-variant text-sm">${r.quantidade || '—'}</td>
+      <td class="px-6 py-5 text-on-surface font-bold text-sm th-preco">${fmt(r.preco)}</td>
+      <td class="px-8 py-5">${badge(r.status || '', r.id)}</td>
+      <td class="px-6 py-5">${origemBadge(r.origem)}</td>
+      <td class="px-6 py-5">
+        ${isAdmin ? `<button data-id="${r.id}" class="btn-del text-slate-400 hover:text-red-600 transition-colors p-1 rounded" title="Eliminar" onclick="event.stopPropagation()"><span class="material-symbols-outlined text-sm">delete</span></button>` : ''}
+      </td>
+    </tr>`).join('');
+
+  tbody.querySelectorAll('.status-select').forEach(sel => {
+    sel.addEventListener('change', e => {
+      const s = e.target;
+      Object.values(STATUS_MAP).forEach(c => s.classList.remove(...c.cls.split(' ')));
+      const c = STATUS_MAP[s.value]; if (c) s.classList.add(...c.cls.split(' '));
+      updateStatus(s.dataset.id, s.value);
+    });
+  });
+  if (isAdmin) {
+    tbody.querySelectorAll('.btn-del').forEach(b => b.addEventListener('click', () => deleteRow(b.dataset.id)));
+  }
+
+  document.getElementById('pagination-info').textContent =
+    `A mostrar ${start + 1}–${Math.min(start + PAGE_SIZE, filteredRows.length)} de ${filteredRows.length} pedidos`;
+  renderPagination();
+}
+
+// ── updateStats — admin: faturação | funcionário: métricas operacionais ────────
+function updateStats() {
+  const isAdmin = currentRole === 'admin';
+
+  if (isAdmin) {
+    // Cards financeiros
+    const total = allRows.reduce((s, r) => s + Number(r.preco || 0), 0);
+    document.getElementById('stat-total').textContent = fmt(total);
+    const today  = new Date().toISOString().slice(0, 10);
+    const todayR = allRows.filter(r =>
+      PAID_STATUSES.includes((r.status || '').toLowerCase()) &&
+      ((r.finalizado_em || '').slice(0, 10) === today || (r.created_at || '').slice(0, 10) === today)
+    );
+    document.getElementById('stat-today').textContent = fmt(todayR.reduce((s, r) => s + Number(r.preco || 0), 0));
+    document.getElementById('stat-today-count').textContent =
+      `${todayR.length} pedido${todayR.length !== 1 ? 's' : ''} faturado${todayR.length !== 1 ? 's' : ''} hoje`;
+  } else {
+    // Cards operacionais
+    const emProd = allRows.filter(r => ['approved', 'paid'].includes((r.status || '').toLowerCase())).length;
+    document.getElementById('stat-staff-producao').textContent = emProd;
+    document.getElementById('stat-staff-total').textContent    = allRows.length;
+    document.getElementById('stat-staff-total-sub').textContent =
+      `${allRows.filter(r => (r.status||'').toLowerCase() === 'completed').length} finalizados`;
+  }
+
+  // Pending — visível para todos
+  const pending = allRows.filter(r => (r.status || '').toLowerCase() === 'pending').length;
+  document.getElementById('stat-pending').textContent = pending;
+  document.getElementById('stat-pending-bar').style.width =
+    allRows.length ? Math.round((pending / allRows.length) * 100) + '%' : '0%';
+
+  document.getElementById('stat-trend').innerHTML =
+    `<span class="material-symbols-outlined text-sm">bar_chart</span>
+     <span>${allRows.length} orçamento${allRows.length !== 1 ? 's' : ''} no total</span>`;
+}
+
+// ── openDetalhe — preço de venda visível para todos, PDF só admin ─────────────
+function openDetalhe(r) {
+  currentDetalheRow = r;
+  const isAdmin = currentRole === 'admin';
+  const data    = r.created_at ? new Date(r.created_at).toLocaleDateString('pt-PT') : '—';
+
+  document.getElementById('det-numero').textContent   = 'Nº ' + String(r.id).padStart(4, '0');
+  document.getElementById('det-data').textContent     = data;
+  document.getElementById('det-cliente').textContent  = r.cliente  || '—';
+  document.getElementById('det-material').textContent = r.material || '—';
+  document.getElementById('det-medidas').textContent  = r.medidas  || '—';
+  document.getElementById('det-qtd').textContent      = r.quantidade || '—';
+  document.getElementById('det-preco').textContent    = fmt(r.preco);
+  document.getElementById('det-total').textContent    = fmt(r.preco);
+  // Pré-preencher telefone guardado (campo `telefone` da tabela)
+  document.getElementById('det-telefone').value       = r.telefone || '';
+  // PDF só para admin
+  document.getElementById('btn-download-pdf').style.display = isAdmin ? '' : 'none';
+
+  const cfg = STATUS_MAP[(r.status || '').toLowerCase()] || { cls: 'bg-slate-100 text-slate-600', lbl: r.status || '—' };
+  const statusEl = document.getElementById('det-status');
+  statusEl.textContent = cfg.lbl;
+  statusEl.className   = 'text-xs font-bold px-3 py-1 rounded-full ' + cfg.cls;
+
+  document.getElementById('modal-detalhe').classList.remove('hidden');
+}
+
+// ── Helpers WhatsApp ──────────────────────────────────────────────────────────
+function formatarTelefone(tel) {
+  // Remove tudo exceto dígitos e +
+  let n = tel.replace(/[^\d+]/g, '');
+  // Se começa com 0 substitui por +351
+  if (n.startsWith('0')) n = '+351' + n.slice(1);
+  // Se começa com 9 ou 2 (PT sem prefixo) adiciona +351
+  if (/^[923]\d{8}$/.test(n)) n = '351' + n;
+  // Remove + para o link wa.me
+  return n.replace(/^\+/, '');
+}
+
+function construirMensagem(dados) {
+  const { cliente, material, medidas, preco, desconto, isAdmin } = dados;
+  const precoFmt = fmt(preco).replace('€ ', '') + '€';
+
+  let msg = `Olá ${cliente}, a *${NOME_EMPRESA}* agradece o contacto! 🙏\n\n`;
+  msg += `O seu orçamento para *${material}*`;
+  if (medidas) msg += ` (${medidas})`;
+  msg += ` ficou em *${precoFmt}*`;
+
+  // Admin pode mencionar o desconto; funcionário não revela
+  if (isAdmin && desconto > 0) {
+    msg += ` (já com *${desconto}% de desconto* aplicado! 🎉)`;
+  }
+
+  msg += `.\n\nDeseja adjudicar o trabalho? Estamos ao dispor! 😊\n\n_${NOME_EMPRESA}_`;
+  return encodeURIComponent(msg);
+}
+
+// Botão WA no modal Novo Orçamento (usa dados do formulário em tempo real)
+function enviarWhatsAppNovo() {
+  const tel      = document.getElementById('form-telefone').value.trim();
+  const cliente  = document.getElementById('form-cliente').value.trim();
+  const material = document.getElementById('form-material').value;
+  const largura  = document.getElementById('form-largura').value;
+  const altura   = document.getElementById('form-altura').value;
+  const medidas  = largura && altura ? `${largura}cm x ${altura}cm` : '';
+  const preco    = parseFloat(document.getElementById('form-preco').value) || 0;
+  const desconto = parseFloat(document.getElementById('form-desconto').value) || 0;
+
+  if (!tel) { toast('Insere o número de telemóvel do cliente.', 'error'); document.getElementById('form-telefone').focus(); return; }
+  if (!preco) { toast('Calcula o preço antes de enviar.', 'error'); return; }
+
+  const numero = formatarTelefone(tel);
+  const texto  = construirMensagem({ cliente, material, medidas, preco, desconto, isAdmin: currentRole === 'admin' });
+  window.open(`https://wa.me/${numero}?text=${texto}`, '_blank');
+}
+
+// Botão WA no modal Detalhe (usa dados do orçamento guardado)
+function enviarWhatsAppDetalhe() {
+  const tel = document.getElementById('det-telefone').value.trim();
+  const r   = currentDetalheRow;
+
+  if (!tel) { toast('Insere o número de telemóvel do cliente.', 'error'); document.getElementById('det-telefone').focus(); return; }
+  if (!r)   return;
+
+  const numero = formatarTelefone(tel);
+  // No modal detalhe não temos o desconto original, por isso admin vê preço final apenas
+  const texto  = construirMensagem({
+    cliente:  r.cliente  || '',
+    material: r.material || '',
+    medidas:  r.medidas  || '',
+    preco:    r.preco    || 0,
+    desconto: 0, // desconto já incluído no preco guardado
+    isAdmin:  false // mensagem standard no detalhe (sem revelar estrutura de preço)
+  });
+  window.open(`https://wa.me/${numero}?text=${texto}`, '_blank');
+}
+
+
+
+// ── openModal — modal de novo orçamento com UI condicional por role ────────────
+function openModal() {
+  const isFuncionario = currentRole === 'funcionario';
+
+  // Reset campos
+  ['form-cliente','form-largura','form-altura','form-qtd','form-preco','form-telefone']
+    .forEach(id => document.getElementById(id).value = '');
+  document.getElementById('form-material').value             = '';
+  document.getElementById('form-status').value               = 'pending';
+  document.getElementById('form-iva').checked                = false;
+  document.getElementById('form-iva-standalone').checked     = false;
+  document.getElementById('form-margem').value               = 40;
+  document.getElementById('form-desconto').value             = 0;
+  document.getElementById('aviso-desconto').classList.add('hidden');
+  document.getElementById('preco-preview').classList.add('hidden');
+
+  if (isFuncionario) {
+    // ── Modo Funcionário ──────────────────────────────────────────────────────
+    // 1. Ocultar bloco margem+IVA do admin; mostrar toggle IVA standalone
+    document.getElementById('bloco-margem').style.display         = 'none';
+    document.getElementById('bloco-iva-standalone').style.display = 'flex';
+
+    // 2. Campo preço → readonly (funcionário não edita manualmente)
+    const campoPreco = document.getElementById('form-preco');
+    campoPreco.readOnly = true;
+    campoPreco.classList.add('bg-surface-container-low', 'cursor-not-allowed', 'text-on-surface-variant');
+    campoPreco.title = 'Calculado automaticamente pelo sistema';
+
+    // 3. Labels
+    document.getElementById('label-total-preview').textContent = 'Total a Pagar';
+    document.getElementById('label-preco-total').textContent   = 'Preço de Venda (€)';
+
+    // 4. Linha "Base:" do IVA — ocultar (custo interno)
+    const linhaBase = document.getElementById('linha-base-custo');
+    if (linhaBase) linhaBase.style.display = 'none';
+
+    // 5. Desconto — limitar a 15% para funcionário
+    document.getElementById('form-desconto').max = 15;
+    document.getElementById('label-desconto').textContent = 'Desconto (%) — máx. 15%';
+
+  } else {
+    // ── Modo Admin ────────────────────────────────────────────────────────────
+    // Mostrar bloco completo (margem + IVA admin); ocultar standalone
+    document.getElementById('bloco-margem').style.display         = '';
+    document.getElementById('bloco-iva-standalone').style.display = 'none';
+
+    // Campo preço → editável
+    const campoPreco = document.getElementById('form-preco');
+    campoPreco.readOnly = false;
+    campoPreco.classList.remove('bg-surface-container-low', 'cursor-not-allowed', 'text-on-surface-variant');
+    campoPreco.title = 'Calculado automaticamente ou insere manualmente';
+
+    // Labels
+    document.getElementById('label-preco-total').textContent   = 'Preço Total (€) *';
+    document.getElementById('label-total-preview').textContent = 'Total';
+
+    // Linha "Base:" visível para admin
+    const linhaBase = document.getElementById('linha-base-custo');
+    if (linhaBase) linhaBase.style.display = '';
+
+    // Desconto — sem limite para admin
+    document.getElementById('form-desconto').max = 100;
+    document.getElementById('label-desconto').textContent = 'Desconto (%)';
+  }
+
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+// ── showApp — depois do login bem-sucedido ─────────────────────────────────────
+function showApp(user) {
+  currentRole = getRole(user);
+
+  supabaseClient.auth.getSession().then(({ data }) => {
+    if (data.session) HEADERS['Authorization'] = 'Bearer ' + data.session.access_token;
+  });
+
+  const ls = document.getElementById('login-screen');
+  ls.classList.add('fade-out');
+  setTimeout(() => { ls.style.display = 'none'; }, 300);
+  document.getElementById('app-shell').classList.add('visible');
+
+  applyBrand();
+  applyRole(user);
+  initDropZone();
+  initCalcListeners();
+  fetchMateriais();
+  fetchOrcamentos();
+
+  if (!_refreshInterval) _refreshInterval = setInterval(fetchOrcamentos, 30000);
+}
+
+// ── showLogin ─────────────────────────────────────────────────────────────────
+function showLogin() {
+  const ls = document.getElementById('login-screen');
+  ls.style.cssText = 'display:flex;opacity:1';
+  ls.classList.remove('fade-out');
+  document.getElementById('app-shell').classList.remove('visible');
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-pass').value  = '';
+  document.getElementById('login-error').classList.add('hidden');
+  if (_refreshInterval) { clearInterval(_refreshInterval); _refreshInterval = null; }
+}
+
+// ── doLogin ───────────────────────────────────────────────────────────────────
+async function doLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const pass  = document.getElementById('login-pass').value;
+  const btn   = document.getElementById('btn-login');
+  const errEl = document.getElementById('login-error');
+
+  errEl.style.display = 'none';
+  if (!email || !pass) {
+    document.getElementById('login-error-msg').textContent = 'Preenche o email e a palavra-passe.';
+    errEl.style.display = 'flex';
+    return;
+  }
+
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" style="border-color:#fff3;border-top-color:#fff;width:14px;height:14px;margin-right:6px"></span>A entrar...';
+
+  const { error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
+
+  btn.disabled = false;
+  btn.innerHTML = '<span class="material-symbols-outlined text-sm">login</span> Entrar';
+
+  if (error) {
+    document.getElementById('login-error-msg').textContent =
+      (error.message.includes('Invalid') || error.message.includes('invalid'))
+        ? 'Email ou palavra-passe incorretos.'
+        : error.message;
+    errEl.style.display = 'flex';
+    document.getElementById('login-pass').value = '';
+  }
+}
+
+// ── doLogout ──────────────────────────────────────────────────────────────────
+async function doLogout() {
+  if (!confirm('Tens a certeza que queres sair?')) return;
+  // Limpar estado de memória — garantia extra que dados financeiros não ficam
+  allRows = []; filteredRows = [];
+  modoBalcao = false;
+  document.body.classList.remove('balcao-mode');
+  await supabaseClient.auth.signOut();
+}
+
+// ── Persistência de sessão ────────────────────────────────────────────────────
+supabaseClient.auth.onAuthStateChange((event, session) => {
+  if (session?.access_token) HEADERS['Authorization'] = 'Bearer ' + session.access_token;
+  if (event === 'INITIAL_SESSION') {
+    session?.user ? showApp(session.user) : showLogin();
+  } else if (event === 'SIGNED_IN') {
+    showApp(session.user);
+  } else if (event === 'SIGNED_OUT') {
+    currentRole = null;
+    showLogin();
+  }
+});
+
+// ── Eventos do formulário de login ────────────────────────────────────────────
+document.getElementById('btn-login').addEventListener('click', doLogin);
+document.getElementById('login-email').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('login-pass').focus();
+});
+document.getElementById('login-pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') doLogin();
+});
+document.getElementById('toggle-pass').addEventListener('click', () => {
+  const inp  = document.getElementById('login-pass');
+  const icon = document.getElementById('toggle-pass-icon');
+  const hide = inp.type === 'password';
+  inp.type = hide ? 'text' : 'password';
+  icon.textContent = hide ? 'visibility_off' : 'visibility';
+});
+document.getElementById('btn-logout').addEventListener('click', e => {
+  e.preventDefault();
+  doLogout();
+});
+</script>
+</body>
+</html>
