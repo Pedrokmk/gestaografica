@@ -106,6 +106,29 @@
   #role-badge-admin  { background: linear-gradient(135deg,#001d44,#255dad); }
   #role-badge-func   { background: linear-gradient(135deg,#065f46,#059669); }
 
+  /* ── Logística realtime highlight ── */
+  @keyframes logCardPulse {
+    0%   { box-shadow: 0 0 0 0 rgba(37,99,235,0.5), 0 1px 3px rgba(0,0,0,.08); }
+    40%  { box-shadow: 0 0 0 8px rgba(37,99,235,0); }
+    100% { box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  }
+  @keyframes logCardPulseGreen {
+    0%   { box-shadow: 0 0 0 0 rgba(16,185,129,0.5), 0 1px 3px rgba(0,0,0,.08); }
+    40%  { box-shadow: 0 0 0 8px rgba(16,185,129,0); }
+    100% { box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  }
+  .log-card-updated-blue  { animation: logCardPulse 1.2s ease-out; }
+  .log-card-updated-green { animation: logCardPulseGreen 1.2s ease-out; }
+
+  /* Status badge pill transition */
+  .log-status-badge { transition: all 0.4s ease; }
+
+  /* Indicador realtime no topbar da aba */
+  #log-realtime-dot { transition: background 0.3s; }
+  #log-realtime-dot.connected    { background: #10b981; }
+  #log-realtime-dot.disconnected { background: #f59e0b; }
+  #log-realtime-dot.error        { background: #ef4444; }
+
   /* ── WhatsApp button ── */
   .btn-whatsapp {
     background: #25D366; color: #fff; border: none;
@@ -204,6 +227,10 @@
     <a href="#" data-section="producao" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
       <span class="material-symbols-outlined">precision_manufacturing</span>
       <span class="font-inter text-sm uppercase tracking-wider">Produção</span>
+    </a>
+    <a href="#" data-section="logistica" data-admin="true" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
+      <span class="material-symbols-outlined">local_shipping</span>
+      <span class="font-inter text-sm uppercase tracking-wider">Logística</span>
     </a>
     <a href="#" data-section="estoque" data-admin="true" class="nav-link flex items-center gap-3 px-4 py-3 text-slate-600 hover:text-blue-800 hover:bg-slate-200/50">
       <span class="material-symbols-outlined">inventory_2</span>
@@ -542,6 +569,57 @@
         </div>
       </div>
 
+    </div>
+  </div>
+
+
+  <!-- ── LOGÍSTICA & MONTAGENS VIEW ── -->
+  <div id="view-logistica" class="hidden p-10 space-y-6">
+    <div class="flex items-center justify-between">
+      <div>
+        <h3 class="font-headline font-bold text-xl text-on-surface">Logística & Montagens</h3>
+        <p class="text-on-surface-variant text-sm mt-0.5">Acompanhamento das montagens externas agendadas.</p>
+      </div>
+      <div class="flex items-center gap-3">
+        <!-- Indicador de ligação realtime -->
+        <div class="flex items-center gap-2 text-xs text-on-surface-variant">
+          <div id="log-realtime-dot" class="w-2 h-2 rounded-full disconnected" title="Estado da ligação em tempo real"></div>
+          <span id="log-realtime-label">A ligar...</span>
+        </div>
+        <button id="btn-refresh-logistica" class="px-4 py-2 bg-white border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors flex items-center gap-2">
+          <span class="material-symbols-outlined text-sm">refresh</span> Atualizar
+        </button>
+      </div>
+    </div>
+
+    <!-- Stats -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm border-l-4 border-amber-400">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Pendentes</p>
+        <p id="log-count-pendente" class="font-headline text-3xl font-bold text-amber-600">—</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm border-l-4 border-blue-500">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Em Curso</p>
+        <p id="log-count-em-curso" class="font-headline text-3xl font-bold text-blue-600">—</p>
+      </div>
+      <div class="bg-surface-container-lowest rounded-xl p-5 shadow-sm border-l-4 border-emerald-500">
+        <p class="text-on-surface-variant text-xs uppercase tracking-wider mb-1">Concluídas</p>
+        <p id="log-count-concluido" class="font-headline text-3xl font-bold text-emerald-600">—</p>
+      </div>
+    </div>
+
+    <!-- Grid de montagens -->
+    <div id="log-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
+      <!-- Cards gerados via JS -->
+    </div>
+    <div id="log-empty" class="hidden text-center py-20 text-on-surface-variant">
+      <span class="material-symbols-outlined text-5xl block mb-3 opacity-30">local_shipping</span>
+      <p class="text-sm">Nenhuma montagem agendada ainda.</p>
+      <p class="text-xs mt-1 opacity-60">As montagens aparecem aqui quando um trabalho é finalizado no Kanban.</p>
+    </div>
+    <div id="log-loading" class="text-center py-20 text-on-surface-variant">
+      <div class="spinner mx-auto" style="width:32px;height:32px;border-width:3px"></div>
+      <p class="text-sm mt-3">A carregar montagens...</p>
     </div>
   </div>
 
@@ -943,6 +1021,118 @@
           Descarregar PDF
         </button>
       </div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ── MODAL EVIDÊNCIAS ── -->
+<div id="modal-evidencias" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto">
+    <div class="px-8 py-6 border-b border-outline-variant/20 flex items-center justify-between sticky top-0 bg-white z-10">
+      <div>
+        <h3 class="font-headline font-bold text-xl text-on-surface">Evidências da Montagem</h3>
+        <p id="ev-cliente-nome" class="text-xs text-on-surface-variant mt-0.5"></p>
+      </div>
+      <button id="modal-ev-close" class="p-2 rounded-full hover:bg-surface-container-low text-slate-500">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+    <div class="px-8 py-6 space-y-6">
+      <!-- Fotos antes/depois -->
+      <div class="grid grid-cols-2 gap-4">
+        <div>
+          <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Foto Antes</p>
+          <div id="ev-foto-antes-wrap" class="rounded-xl overflow-hidden bg-surface-container-low min-h-40 flex items-center justify-center">
+            <img id="ev-foto-antes" src="" alt="Foto antes" class="w-full object-cover hidden rounded-xl"/>
+            <div id="ev-foto-antes-empty" class="text-center text-on-surface-variant p-8">
+              <span class="material-symbols-outlined text-3xl opacity-30 block mb-1">image_not_supported</span>
+              <p class="text-xs">Sem foto</p>
+            </div>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Foto Depois</p>
+          <div id="ev-foto-depois-wrap" class="rounded-xl overflow-hidden bg-surface-container-low min-h-40 flex items-center justify-center">
+            <img id="ev-foto-depois" src="" alt="Foto depois" class="w-full object-cover hidden rounded-xl"/>
+            <div id="ev-foto-depois-empty" class="text-center text-on-surface-variant p-8">
+              <span class="material-symbols-outlined text-3xl opacity-30 block mb-1">image_not_supported</span>
+              <p class="text-xs">Sem foto</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- Assinatura -->
+      <div>
+        <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Assinatura do Cliente</p>
+        <div id="ev-assinatura-wrap" class="rounded-xl overflow-hidden bg-surface-container-low min-h-24 flex items-center justify-center">
+          <img id="ev-assinatura" src="" alt="Assinatura" class="max-h-32 object-contain hidden"/>
+          <div id="ev-assinatura-empty" class="text-center text-on-surface-variant p-6">
+            <span class="material-symbols-outlined text-3xl opacity-30 block mb-1">draw</span>
+            <p class="text-xs">Sem assinatura</p>
+          </div>
+        </div>
+      </div>
+      <!-- Notas -->
+      <div id="ev-notas-wrap" class="hidden bg-surface-container-low rounded-xl p-4">
+        <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-1">Notas</p>
+        <p id="ev-notas" class="text-sm text-on-surface"></p>
+      </div>
+      <!-- Coordenadas GPS -->
+      <div id="ev-gps-wrap" class="hidden">
+        <p class="text-xs font-semibold text-on-surface-variant uppercase tracking-wider mb-2">Localização GPS</p>
+        <a id="ev-gps-link" href="#" target="_blank"
+          class="flex items-center gap-2 bg-blue-50 border border-blue-200 rounded-xl px-4 py-3 text-sm font-medium text-blue-700 hover:bg-blue-100 transition-colors">
+          <span class="material-symbols-outlined text-base">pin_drop</span>
+          <span id="ev-gps-coords"></span>
+          <span class="ml-auto text-xs opacity-70">Abrir no Maps →</span>
+        </a>
+      </div>
+    </div>
+    <div class="px-8 py-5 border-t border-outline-variant/20 flex justify-end">
+      <button id="modal-ev-fechar" class="px-5 py-2.5 border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low">Fechar</button>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL AGENDAR MONTAGEM ── -->
+<div id="modal-montagem" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+  <div class="bg-white rounded-xl shadow-2xl w-full max-w-md">
+    <div class="px-8 py-6 border-b border-outline-variant/20">
+      <div class="flex items-center gap-3 mb-1">
+        <div class="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center flex-shrink-0">
+          <span class="material-symbols-outlined text-amber-600 text-sm">local_shipping</span>
+        </div>
+        <h3 class="font-headline font-bold text-lg text-on-surface">Agendar Montagem Externa?</h3>
+      </div>
+      <p id="mont-resumo" class="text-xs text-on-surface-variant mt-2 ml-12"></p>
+    </div>
+    <div class="px-8 py-6 space-y-4">
+      <input id="mont-orcamento-id" type="hidden"/>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Instalador *</label>
+        <input id="mont-instalador" type="text" placeholder="Nome do instalador" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Data da Montagem *</label>
+        <input id="mont-data" type="date" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">
+          Morada <span class="text-on-surface-variant normal-case font-normal">(aparece na app do instalador)</span>
+        </label>
+        <input id="mont-morada" type="text" placeholder="Ex: Rua das Flores 12, Porto" class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none"/>
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-on-surface-variant uppercase tracking-wider mb-1">Notas</label>
+        <textarea id="mont-notas" rows="3" placeholder="Instruções ou observações..." class="w-full border border-outline-variant rounded-lg px-4 py-2.5 text-sm focus:ring-2 focus:ring-primary focus:outline-none resize-none"></textarea>
+      </div>
+    </div>
+    <div class="px-8 py-5 border-t border-outline-variant/20 flex gap-3 justify-end">
+      <button id="mont-btn-saltar" class="px-5 py-2.5 border border-outline-variant rounded-lg text-sm font-medium hover:bg-surface-container-low transition-colors">Não, obrigado</button>
+      <button id="mont-btn-confirmar" class="px-5 py-2.5 bg-primary text-on-primary rounded-lg text-sm font-semibold hover:opacity-90 transition-all flex items-center gap-2">
+        <span class="material-symbols-outlined text-sm">calendar_add_on</span>Agendar
+      </button>
     </div>
   </div>
 </div>
@@ -1646,15 +1836,16 @@ function closeModal() {
 // ─── Nav ──────────────────────────────────────────────────────────────────────
 const NAV_TITLES = {
   dashboard:'Dashboard de Vendas', producao:'Produção',
-  estoque:'Estoque', financeiro:'Financeiro', relatorios:'Relatórios'
+  logistica:'Logística & Montagens', estoque:'Estoque', financeiro:'Financeiro', relatorios:'Relatórios'
 };
 
 function showSection(sec) {
-  ['dashboard','producao','relatorios','estoque','financeiro'].forEach(s => {
+  ['dashboard','producao','logistica','relatorios','estoque','financeiro'].forEach(s => {
     document.getElementById('view-'+s).classList.toggle('hidden', sec !== s);
   });
   document.getElementById('page-title').textContent = NAV_TITLES[sec] || sec;
   if (sec === 'producao') renderKanban();
+  if (sec === 'logistica') renderLogistica();
   if (sec === 'relatorios') renderRelatorios();
   if (sec === 'estoque') renderEstoque();
   if (sec === 'financeiro') renderFinanceiro();
@@ -1871,20 +2062,64 @@ function renderKanban() {
     ? producaoRows.map(kanbanCard).join('')
     : `<div class="text-center text-on-surface-variant text-xs py-10">Nenhum trabalho em produção.<br><span class="opacity-60">Aprova pedidos no Dashboard para aparecerem aqui.</span></div>`;
 
-  // Render finalizado column
+  // Render finalizado column — buscar IDs com montagem já agendada
   const hint = `<div class="text-center text-green-400 text-xs py-6 pointer-events-none">
     <span class="material-symbols-outlined text-3xl block mb-1">move_to_inbox</span>
     Arrasta aqui para finalizar
   </div>`;
 
-  const finalizadoCardHtml = r => `
+  // Fetch assíncrono dos orcamento_ids com montagem — depois re-render os cards
+  db.select('logistica_montagens', 'created_at').then(({ data }) => {
+    const comMontagem = new Set(
+      (data || []).map(m => String(m.orcamento_id)).filter(Boolean)
+    );
+    renderFinalizadoCards(finalizadoRows, colFinalizado, hint, comMontagem);
+  }).catch(() => {
+    // Se falhar o fetch, render sem info de montagem
+    renderFinalizadoCards(finalizadoRows, colFinalizado, hint, new Set());
+  });
+
+  // Render imediato sem aguardar (evita flash vazio)
+  renderFinalizadoCards(finalizadoRows, colFinalizado, hint, new Set());
+
+  // Drag events
+  colProducao.querySelectorAll('.kanban-card').forEach(card => {
+    card.addEventListener('dragstart', e => {
+      e.dataTransfer.setData('id', card.dataset.id);
+      setTimeout(() => card.classList.add('dragging'), 0);
+    });
+    card.addEventListener('dragend', () => card.classList.remove('dragging'));
+  });
+}
+
+function renderFinalizadoCards(finalizadoRows, colFinalizado, hint, comMontagem) {
+  const finalizadoCardHtml = r => {
+    const jaAgendado = comMontagem.has(String(r.id));
+    const btnAgendar = currentRole === 'admin'
+      ? jaAgendado
+        ? `<button disabled title="Montagem já agendada"
+            class="btn-agendar-tardio flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200 cursor-default" data-id="${r.id}">
+            <span class="material-symbols-outlined text-sm">event_available</span>
+            Agendado
+          </button>`
+        : `<button title="Agendar montagem externa"
+            class="btn-agendar-tardio flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors font-medium" data-id="${r.id}">
+            <span class="material-symbols-outlined text-sm">local_shipping</span>
+            Agendar
+          </button>`
+      : '';
+
+    return `
     <div class="bg-white rounded-xl shadow-sm border border-outline-variant/20 p-4" data-id="${r.id}">
       <div class="flex items-center justify-between mb-3">
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 min-w-0">
           <div class="w-7 h-7 rounded ${avatarCls(r.cliente)} flex items-center justify-center font-bold text-xs flex-shrink-0">${initials(r.cliente)}</div>
-          <span class="font-semibold text-sm text-on-surface truncate max-w-32">${r.cliente||'—'}</span>
+          <span class="font-semibold text-sm text-on-surface truncate max-w-28">${r.cliente||'—'}</span>
         </div>
-        <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800">Finalizado</span>
+        <div class="flex items-center gap-1.5 flex-shrink-0">
+          ${btnAgendar}
+          <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-green-100 text-green-800">Finalizado</span>
+        </div>
       </div>
       <p class="text-xs text-on-surface-variant mb-1"><span class="font-medium text-on-surface">Material:</span> ${r.material||'—'}</p>
       <p class="text-xs text-on-surface-variant mb-1"><span class="font-medium text-on-surface">Medidas:</span> <span class="font-mono">${r.medidas||'—'}</span></p>
@@ -1894,12 +2129,13 @@ function renderKanban() {
         ↩ Devolver à Produção
       </button>` : ''}
     </div>`;
+  };
 
   colFinalizado.innerHTML = finalizadoRows.length
     ? finalizadoRows.map(finalizadoCardHtml).join('') + hint
     : hint;
 
-  // Wire devolver buttons
+  // Wire botões devolver
   colFinalizado.querySelectorAll('.btn-devolver').forEach(btn => {
     btn.addEventListener('click', async () => {
       await updateStatus(btn.dataset.id, btn.dataset.to);
@@ -1907,16 +2143,24 @@ function renderKanban() {
     });
   });
 
-  // Drag events on produção cards only (only these can be dragged to finalizado)
-  colProducao.querySelectorAll('.kanban-card').forEach(card => {
-    card.addEventListener('dragstart', e => {
-      e.dataTransfer.setData('id', card.dataset.id);
-      setTimeout(() => card.classList.add('dragging'), 0);
+  // Wire botões agendar tardio
+  colFinalizado.querySelectorAll('.btn-agendar-tardio:not([disabled])').forEach(btn => {
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      const row = allRows.find(r => String(r.id) === String(btn.dataset.id));
+      if (row) {
+        // Ao confirmar, actualizar o botão para verde imediatamente
+        const originalConfirmar = window._onMontagemConfirmada;
+        window._onMontagemConfirmada = () => {
+          btn.disabled = true;
+          btn.className = 'btn-agendar-tardio flex items-center gap-1.5 text-xs px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-600 border border-emerald-200 cursor-default';
+          btn.innerHTML = `<span class="material-symbols-outlined text-sm">event_available</span>Agendado`;
+          if (originalConfirmar) originalConfirmar();
+        };
+        abrirModalMontagem(row);
+      }
     });
-    card.addEventListener('dragend', () => card.classList.remove('dragging'));
   });
-
-  // Drop zone is wired once via initDropZone()
 }
 
 // Drop zone wired once on page load
@@ -1934,8 +2178,14 @@ function initDropZone() {
     el.classList.remove('drag-over');
     const id = e.dataTransfer.getData('id');
     if (!id) return;
+    // Guardar o row antes de actualizar o status
+    const row = allRows.find(r => String(r.id) === String(id));
     await updateStatus(id, 'completed');
     await fetchOrcamentos();
+    // Só Admin vê o modal de agendar montagem
+    if (currentRole === 'admin' && row) {
+      abrirModalMontagem(row);
+    }
   });
 }
 
@@ -2587,6 +2837,429 @@ async function fixDatasAntigas() {
 }
 
 
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// LOGÍSTICA & MONTAGENS
+// ═══════════════════════════════════════════════════════════════════════════════
+
+let logisticaRows = [];
+let _logisticaSub = null; // referência à subscrição realtime
+let _logisticaReconectTimer = null; // timer de reconexão automática
+
+async function fetchLogistica() {
+  const { data, error } = await db.select('logistica_montagens', 'data_montagem');
+  if (error) { toast('Erro ao carregar logística: ' + JSON.stringify(error), 'error'); return; }
+  logisticaRows = data || [];
+}
+
+// ── Badge de status da montagem ───────────────────────────────────────────────
+function logStatusBadge(status) {
+  const s = (status || 'pendente').toLowerCase();
+  if (s === 'em curso' || s === 'em_curso')
+    return `<span class="log-status-badge text-xs font-bold px-3 py-1 rounded-full bg-blue-100 text-blue-800">🔵 Em Curso</span>`;
+  if (s === 'concluído' || s === 'concluido' || s === 'concluída')
+    return `<span class="log-status-badge text-xs font-bold px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">✅ Concluído</span>`;
+  return `<span class="log-status-badge text-xs font-bold px-3 py-1 rounded-full bg-amber-100 text-amber-800">🟡 Pendente</span>`;
+}
+
+// ── Recalcula e actualiza só os contadores do topo ────────────────────────────
+function updateLogStats() {
+  const pendentes = logisticaRows.filter(r =>
+    !(r.status||'').toLowerCase().includes('curso') && !(r.status||'').toLowerCase().includes('conclu')
+  ).length;
+  const emCurso   = logisticaRows.filter(r => (r.status||'').toLowerCase().includes('curso')).length;
+  const concluido = logisticaRows.filter(r => (r.status||'').toLowerCase().includes('conclu')).length;
+
+  // Anima os contadores que mudaram
+  const animCounter = (id, val) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const prev = parseInt(el.textContent) || 0;
+    el.textContent = val;
+    if (prev !== val) {
+      el.classList.remove('scale-125');
+      void el.offsetWidth; // reflow para reiniciar animação
+      el.style.transition = 'transform 0.2s ease, color 0.2s ease';
+      el.style.transform = 'scale(1.35)';
+      setTimeout(() => { el.style.transform = 'scale(1)'; }, 200);
+    }
+  };
+  animCounter('log-count-pendente', pendentes);
+  animCounter('log-count-em-curso', emCurso);
+  animCounter('log-count-concluido', concluido);
+}
+
+// ── Actualização cirúrgica de um card existente (sem re-render completo) ──────
+function updateLogCard(newRow) {
+  // Actualizar em memória
+  const idx = logisticaRows.findIndex(r => String(r.id) === String(newRow.id));
+  const oldStatus = idx >= 0 ? (logisticaRows[idx].status || '') : '';
+  if (idx >= 0) logisticaRows[idx] = { ...logisticaRows[idx], ...newRow };
+  else logisticaRows.unshift(newRow);
+
+  updateLogStats();
+
+  // Encontrar o card no DOM
+  const cardEl = document.querySelector(`[data-log-id="${newRow.id}"]`);
+  if (!cardEl) {
+    // Card novo — re-render completo
+    renderLogistica();
+    return;
+  }
+
+  // Actualizar apenas o badge de status no DOM
+  const badgeWrap = cardEl.querySelector('.log-status-badge');
+  if (badgeWrap) {
+    badgeWrap.outerHTML = logStatusBadge(newRow.status);
+  }
+
+  // Actualizar botão de evidências se necessário
+  const temEvidencias = newRow.foto_antes || newRow.foto_depois || newRow.assinatura;
+  const evBtn = cardEl.querySelector('[data-ev-btn]');
+  if (evBtn) {
+    if (temEvidencias) {
+      evBtn.removeAttribute('disabled');
+      evBtn.className = 'flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors bg-primary text-on-primary hover:opacity-90';
+      // Actualizar o payload do onclick com os novos dados
+      const row = logisticaRows.find(r => String(r.id) === String(newRow.id)) || newRow;
+      evBtn.setAttribute('onclick', `abrirModalEvidencias(${JSON.stringify(row).replace(/"/g,'&quot;')})`);
+    }
+  }
+
+  // Animação de highlight conforme o novo estado
+  const s = (newRow.status || '').toLowerCase();
+  const statusChanged = oldStatus.toLowerCase() !== s;
+  if (statusChanged) {
+    cardEl.classList.remove('log-card-updated-blue','log-card-updated-green');
+    void cardEl.offsetWidth; // reflow
+    if (s.includes('conclu')) {
+      cardEl.classList.add('log-card-updated-green');
+    } else {
+      cardEl.classList.add('log-card-updated-blue');
+    }
+    // Toast discreto
+    toast(`📦 ${newRow.cliente || 'Montagem'} → ${newRow.status || 'actualizado'}`, 'success');
+  }
+}
+
+// ── Iniciar subscrição Realtime ───────────────────────────────────────────────
+function iniciarRealtimeLogistica() {
+  // Não criar subscrição duplicada
+  if (_logisticaSub) return;
+
+  const dot   = document.getElementById('log-realtime-dot');
+  const label = document.getElementById('log-realtime-label');
+
+  const setIndicator = (state, text) => {
+    if (dot)   { dot.className = `w-2 h-2 rounded-full ${state}`; }
+    if (label) label.textContent = text;
+  };
+
+  _logisticaSub = supabaseClient
+    .channel('logistica-montagens-changes')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'logistica_montagens' },
+      (payload) => {
+        const { eventType, new: newRow, old: oldRow } = payload;
+
+        if (eventType === 'DELETE') {
+          // Remover da memória e re-render completo
+          logisticaRows = logisticaRows.filter(r => String(r.id) !== String(oldRow?.id));
+          updateLogStats();
+          const cardEl = document.querySelector(`[data-log-id="${oldRow?.id}"]`);
+          if (cardEl) {
+            cardEl.style.transition = 'opacity 0.4s, transform 0.4s';
+            cardEl.style.opacity = '0';
+            cardEl.style.transform = 'scale(0.95)';
+            setTimeout(() => cardEl.remove(), 400);
+          }
+          return;
+        }
+
+        // INSERT ou UPDATE — actualização cirúrgica
+        if (newRow) updateLogCard(newRow);
+      }
+    )
+    .subscribe((status) => {
+      if (status === 'SUBSCRIBED') {
+        setIndicator('connected', 'Em tempo real');
+        // Limpar timer de reconexão se existir
+        if (_logisticaReconectTimer) {
+          clearTimeout(_logisticaReconectTimer);
+          _logisticaReconectTimer = null;
+        }
+      } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+        setIndicator('disconnected', 'A ligar...');
+        // Tentar reconectar após 5 segundos
+        _logisticaSub = null;
+        _logisticaReconectTimer = setTimeout(() => {
+          // Só reconecta se a aba logística estiver visível
+          if (!document.getElementById('view-logistica').classList.contains('hidden')) {
+            iniciarRealtimeLogistica();
+          }
+        }, 5000);
+      }
+    });
+}
+
+// ── Parar subscrição (ex: logout) ─────────────────────────────────────────────
+function pararRealtimeLogistica() {
+  if (_logisticaReconectTimer) {
+    clearTimeout(_logisticaReconectTimer);
+    _logisticaReconectTimer = null;
+  }
+  if (_logisticaSub) {
+    supabaseClient.removeChannel(_logisticaSub);
+    _logisticaSub = null;
+  }
+  const dot   = document.getElementById('log-realtime-dot');
+  const label = document.getElementById('log-realtime-label');
+  if (dot)   dot.className = 'w-2 h-2 rounded-full disconnected';
+  if (label) label.textContent = 'Desligado';
+}
+
+// ── Renderiza a grelha de montagens ───────────────────────────────────────────
+async function renderLogistica() {
+  document.getElementById('log-loading').classList.remove('hidden');
+  document.getElementById('log-empty').classList.add('hidden');
+  document.getElementById('log-grid').innerHTML = '';
+
+  await fetchLogistica();
+
+  document.getElementById('log-loading').classList.add('hidden');
+
+  updateLogStats();
+
+  // Iniciar realtime na primeira renderização
+  iniciarRealtimeLogistica();
+
+  if (!logisticaRows.length) {
+    document.getElementById('log-empty').classList.remove('hidden');
+    return;
+  }
+
+  const grid = document.getElementById('log-grid');
+  grid.innerHTML = logisticaRows.map(m => {
+    const dataFmt = m.data_montagem
+      ? new Date(m.data_montagem + 'T00:00:00').toLocaleDateString('pt-PT', { day:'2-digit', month:'short', year:'numeric' })
+      : '—';
+    const temEvidencias = m.foto_antes || m.foto_depois || m.assinatura;
+    return `
+    <div class="bg-white rounded-xl shadow-sm border border-outline-variant/20 p-5 flex flex-col gap-3 hover:shadow-md transition-shadow" data-log-id="${m.id}">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-9 h-9 rounded-lg ${avatarCls(m.cliente)} flex items-center justify-center font-bold text-xs flex-shrink-0">${initials(m.cliente||'?')}</div>
+          <div class="min-w-0">
+            <p class="font-semibold text-sm text-on-surface truncate">${m.cliente || '—'}</p>
+            <div class="flex items-center gap-1 mt-0.5">
+              <p class="text-xs text-on-surface-variant truncate">${m.morada || 'Sem morada'}</p>
+              ${m.coordenadas_gps
+                ? `<a href="https://www.google.com/maps?q=${encodeURIComponent(m.coordenadas_gps)}" target="_blank"
+                     title="GPS: ${m.coordenadas_gps}" onclick="event.stopPropagation()"
+                     class="flex-shrink-0 transition-colors ml-1" style="line-height:1">
+                     <span class="material-symbols-outlined text-blue-500 hover:text-blue-700" style="font-size:16px">pin_drop</span>
+                   </a>`
+                : m.morada
+                  ? `<a href="https://www.google.com/maps/search/${encodeURIComponent(m.morada)}" target="_blank"
+                       title="Pesquisar no Maps: ${m.morada}" onclick="event.stopPropagation()"
+                       class="flex-shrink-0 transition-colors ml-1" style="line-height:1">
+                       <span class="material-symbols-outlined text-blue-400 hover:text-blue-600" style="font-size:16px">pin_drop</span>
+                     </a>`
+                  : ''
+              }
+            </div>
+          </div>
+        </div>
+        ${logStatusBadge(m.status)}
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-surface-container-low rounded-lg px-3 py-2">
+          <p class="text-on-surface-variant mb-0.5">Instalador</p>
+          <p class="font-semibold text-on-surface">${m.instalador || '—'}</p>
+        </div>
+        <div class="bg-surface-container-low rounded-lg px-3 py-2">
+          <p class="text-on-surface-variant mb-0.5">Data</p>
+          <p class="font-semibold text-on-surface">${dataFmt}</p>
+        </div>
+      </div>
+
+      ${m.detalhes ? `<p class="text-xs text-on-surface-variant bg-surface-container-low rounded-lg px-3 py-2 line-clamp-2">${m.detalhes}</p>` : ''}
+      ${m.notas    ? `<p class="text-xs text-on-surface-variant italic px-1">"${m.notas}"</p>` : ''}
+
+      <div class="flex items-center justify-between pt-2 border-t border-outline-variant/10">
+        <span class="text-xs text-on-surface-variant">Nº Orç. <span class="font-mono font-medium">${m.orcamento_id ? String(m.orcamento_id).slice(-6) : '—'}</span></span>
+        <button
+          data-ev-btn
+          onclick="abrirModalEvidencias(${JSON.stringify(m).replace(/"/g,'&quot;')})"
+          class="flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg transition-colors ${temEvidencias ? 'bg-primary text-on-primary hover:opacity-90' : 'bg-surface-container text-on-surface-variant cursor-default opacity-60'}"
+          ${!temEvidencias ? 'disabled' : ''}>
+          <span class="material-symbols-outlined text-sm">photo_library</span>
+          Ver Evidências
+        </button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── Modal de Evidências ───────────────────────────────────────────────────────
+async function abrirModalEvidencias(m) {
+  document.getElementById('ev-cliente-nome').textContent = m.cliente || '—';
+
+  // Helper para carregar imagem do Storage ou URL directa
+  const carregarImagem = async (campo, imgId, emptyId) => {
+    const imgEl   = document.getElementById(imgId);
+    const emptyEl = document.getElementById(emptyId);
+    const val     = m[campo];
+    if (!val) { imgEl.classList.add('hidden'); emptyEl.classList.remove('hidden'); return; }
+
+    let url = val;
+    // Se não for URL completo, é path no bucket → gerar URL assinado
+    if (!val.startsWith('http')) {
+      const { data } = supabaseClient.storage
+        .from('provas-montagem')
+        .getPublicUrl(val);
+      url = data?.publicUrl || '';
+    }
+    if (url) {
+      imgEl.src = url;
+      imgEl.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+    } else {
+      imgEl.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    }
+  };
+
+  await carregarImagem('foto_antes',   'ev-foto-antes',  'ev-foto-antes-empty');
+  await carregarImagem('foto_depois',  'ev-foto-depois', 'ev-foto-depois-empty');
+  await carregarImagem('assinatura',   'ev-assinatura',  'ev-assinatura-empty');
+
+  // Notas
+  const notasWrap = document.getElementById('ev-notas-wrap');
+  if (m.notas) {
+    document.getElementById('ev-notas').textContent = m.notas;
+    notasWrap.classList.remove('hidden');
+  } else {
+    notasWrap.classList.add('hidden');
+  }
+
+  // Coordenadas GPS
+  const gpsWrap = document.getElementById('ev-gps-wrap');
+  if (m.coordenadas_gps) {
+    document.getElementById('ev-gps-coords').textContent = m.coordenadas_gps;
+    document.getElementById('ev-gps-link').href =
+      `https://www.google.com/maps?q=${encodeURIComponent(m.coordenadas_gps)}`;
+    gpsWrap.classList.remove('hidden');
+  } else {
+    gpsWrap.classList.add('hidden');
+  }
+
+  document.getElementById('modal-evidencias').classList.remove('hidden');
+}
+
+function fecharModalEvidencias() {
+  document.getElementById('modal-evidencias').classList.add('hidden');
+  // Limpar imagens para não mostrar flash da imagem anterior
+  ['ev-foto-antes','ev-foto-depois','ev-assinatura'].forEach(id => {
+    const el = document.getElementById(id);
+    el.src = ''; el.classList.add('hidden');
+  });
+  ['ev-foto-antes-empty','ev-foto-depois-empty','ev-assinatura-empty'].forEach(id =>
+    document.getElementById(id).classList.remove('hidden')
+  );
+}
+
+// ── Modal de Agendar Montagem (disparado pelo Kanban) ─────────────────────────
+let _montCardRow = null;
+
+function abrirModalMontagem(row) {
+  _montCardRow = row;
+
+  // Preencher resumo do trabalho
+  const det = [row.material, row.medidas, row.quantidade ? `${row.quantidade} un.` : '']
+    .filter(Boolean).join(' · ');
+  document.getElementById('mont-resumo').textContent =
+    `Cliente: ${row.cliente || '—'} · ${det}`;
+  document.getElementById('mont-orcamento-id').value = row.id || '';
+
+  // Reset campos
+  ['mont-instalador','mont-data','mont-morada','mont-notas'].forEach(id =>
+    document.getElementById(id).value = ''
+  );
+  // Data default: hoje
+  document.getElementById('mont-data').value = new Date().toISOString().slice(0,10);
+
+  document.getElementById('modal-montagem').classList.remove('hidden');
+}
+
+function fecharModalMontagem() {
+  document.getElementById('modal-montagem').classList.add('hidden');
+  _montCardRow = null;
+  window._onMontagemConfirmada = null; // limpar callback tardio
+}
+
+async function confirmarMontagem() {
+  const instalador = document.getElementById('mont-instalador').value.trim();
+  const data       = document.getElementById('mont-data').value;
+  if (!instalador) { toast('Indica o nome do instalador.', 'error'); return; }
+  if (!data)       { toast('Indica a data da montagem.', 'error'); return; }
+
+  const btn = document.getElementById('mont-btn-confirmar');
+  btn.disabled = true;
+  btn.innerHTML = `<span class="spinner" style="width:14px;height:14px;border-width:2px;border-color:#fff3;border-top-color:#fff;margin-right:6px"></span>A agendar...`;
+
+  const row = _montCardRow || {};
+  const det = [row.material, row.medidas, row.quantidade ? `${row.quantidade} un.` : '']
+    .filter(Boolean).join(' · ');
+
+  const obj = {
+    orcamento_id:   row.id ? String(row.id) : null,
+    cliente:        row.cliente || '',
+    detalhes:       det,
+    instalador,
+    data_montagem:  data,
+    morada:         document.getElementById('mont-morada').value.trim() || null,
+    notas:          document.getElementById('mont-notas').value.trim()  || null,
+    status:         'Pendente',
+  };
+
+  const { error } = await db.insert('logistica_montagens', obj);
+
+  btn.disabled = false;
+  btn.innerHTML = `<span class="material-symbols-outlined text-sm">calendar_add_on</span>Agendar`;
+
+  if (error) { toast('Erro ao agendar: ' + JSON.stringify(error), 'error'); return; }
+
+  fecharModalMontagem();
+  toast('Montagem agendada com sucesso! ✅', 'success');
+
+  // Callback do botão de agendamento tardio (actualiza o botão no card)
+  if (typeof window._onMontagemConfirmada === 'function') {
+    window._onMontagemConfirmada();
+    window._onMontagemConfirmada = null;
+  }
+
+  // Se a aba logistica estiver activa, actualizar a grelha
+  if (!document.getElementById('view-logistica').classList.contains('hidden')) {
+    renderLogistica();
+  }
+}
+
+// Eventos dos modais de logística
+document.getElementById('modal-ev-close').addEventListener('click', fecharModalEvidencias);
+document.getElementById('modal-ev-fechar').addEventListener('click', fecharModalEvidencias);
+document.getElementById('modal-evidencias').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-evidencias')) fecharModalEvidencias();
+});
+document.getElementById('mont-btn-saltar').addEventListener('click', fecharModalMontagem);
+document.getElementById('mont-btn-confirmar').addEventListener('click', confirmarMontagem);
+document.getElementById('modal-montagem').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal-montagem')) fecharModalMontagem();
+});
+document.getElementById('btn-refresh-logistica').addEventListener('click', renderLogistica);
+
 // ─── Auto-refresh (só quando logado) ─────────────────────────────────────────
 let _refreshInterval = null;
 
@@ -3051,8 +3724,10 @@ async function doLogout() {
   if (!confirm('Tens a certeza que queres sair?')) return;
   // Limpar estado de memória — garantia extra que dados financeiros não ficam
   allRows = []; filteredRows = [];
+  logisticaRows = [];
   modoBalcao = false;
   document.body.classList.remove('balcao-mode');
+  pararRealtimeLogistica();
   await supabaseClient.auth.signOut();
 }
 
